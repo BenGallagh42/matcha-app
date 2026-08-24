@@ -1,0 +1,9 @@
+{
+  "name": "matcha-monorepo",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend",
+    "shared"
+  ]
+}

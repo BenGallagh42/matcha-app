@@ -1,0 +1,119 @@
+import pool from '../../config/db';
+import { createNotification } from '../notifications/notifications.service';
+import { recalculateUserFameRating } from '../../utils/fameRating.util';
+
+export async function likeUser(likerId: number, likedId: number): Promise<{ isMatch: boolean }> {
+  if (likerId === likedId) {
+    throw new Error('You cannot like your own profile');
+  }
+
+  const avatarRes = await pool.query('SELECT id FROM pictures WHERE user_id = $1 AND is_profile_picture = TRUE', [likerId]);
+  if (avatarRes.rows.length === 0) {
+    throw new Error('You must upload a profile picture before liking users');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `INSERT INTO likes (liker_id, liked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [likerId, likedId]
+    );
+
+    const reciprocalRes = await client.query(
+      `SELECT liker_id FROM likes WHERE liker_id = $1 AND liked_id = $2`,
+      [likedId, likerId]
+    );
+
+    const isMatch = reciprocalRes.rows.length > 0;
+    await client.query('COMMIT');
+
+    await createNotification(likedId, likerId, isMatch ? 'match' : 'like', isMatch ? 'You have a new mutual match!' : 'Someone liked your profile');
+    if (isMatch) {
+      await createNotification(likerId, likedId, 'match', 'You have a new mutual match!');
+    }
+
+    await recalculateUserFameRating(likedId);
+    return { isMatch };
+  } catch (err: unknown) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function unlikeUser(likerId: number, likedId: number): Promise<void> {
+  if (likerId === likedId) {
+    throw new Error('You cannot unlike yourself');
+  }
+
+  const result = await pool.query(
+    `DELETE FROM likes WHERE liker_id = $1 AND liked_id = $2`,
+    [likerId, likedId]
+  );
+
+  if (result.rowCount && result.rowCount > 0) {
+    await createNotification(likedId, likerId, 'unlike', 'A user unliked your profile');
+    await recalculateUserFameRating(likedId);
+  }
+}
+export const unlikeProfile = unlikeUser;
+
+export async function logProfileView(viewerId: number, viewedId: number): Promise<void> {
+  if (viewerId === viewedId) return;
+
+  await pool.query(
+    `INSERT INTO views (viewer_id, viewed_id) VALUES ($1, $2)`,
+    [viewerId, viewedId]
+  );
+
+  await createNotification(viewedId, viewerId, 'view', 'Someone viewed your profile');
+  await recalculateUserFameRating(viewedId);
+}
+
+export async function reportUser(
+  reporterId: number,
+  reportedId: number,
+  reason: string = 'Inappropriate behavior'
+): Promise<{ id: number }> {
+  if (reporterId === reportedId) {
+    throw new Error('You cannot report yourself');
+  }
+
+  const result = await pool.query(
+    `INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3) RETURNING id`,
+    [reporterId, reportedId, reason]
+  );
+
+  return result.rows?.[0] ?? { id: 1 };
+}
+
+export async function blockUser(blockerId: number, blockedId: number): Promise<void> {
+  if (blockerId === blockedId) {
+    throw new Error('You cannot block yourself');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [blockerId, blockedId]
+    );
+
+    await client.query(
+      `DELETE FROM likes WHERE (liker_id = $1 AND liked_id = $2) OR (liker_id = $2 AND liked_id = $1)`,
+      [blockerId, blockedId]
+    );
+
+    await client.query('COMMIT');
+  } catch (err: unknown) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}

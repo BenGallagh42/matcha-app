@@ -1,0 +1,137 @@
+import { Server as HttpServer } from 'http';
+import { WebSocketServer, WebSocket } from 'ws';
+import jwt from 'jsonwebtoken';
+import { env } from '../../config/env';
+import * as chatService from './chat.service';
+
+interface AuthenticatedSocket extends WebSocket {
+  userId?: number;
+  username?: string;
+  isAlive?: boolean;
+}
+
+interface IncomingSocketPayload {
+  type: string;
+  recipientId?: number;
+  content?: string;
+}
+
+export class ChatGateway {
+  private wss: WebSocketServer;
+  private clients: Map<number, AuthenticatedSocket> = new Map();
+
+  constructor(server: HttpServer) {
+    this.wss = new WebSocketServer({ server, path: '/ws' });
+    this.init();
+  }
+
+  private init() {
+    this.wss.on('connection', async (ws: AuthenticatedSocket, req) => {
+      let queryString = '';
+      if (req.url) {
+        const parts = req.url.split('?');
+        if (parts.length > 1) {
+          queryString = parts[1];
+        }
+      }
+
+      const urlParams = new URLSearchParams(queryString);
+      const token = urlParams.get('token');
+
+      if (!token) {
+        ws.close(4001, 'Unauthorized: Token missing');
+        return;
+      }
+
+      try {
+        const decoded = jwt.verify(token, env.JWT_SECRET) as { userId: number; username: string };
+        ws.userId = decoded.userId;
+        ws.username = decoded.username;
+        ws.isAlive = true;
+
+        this.clients.set(ws.userId, ws);
+        await chatService.updateUserOnlineStatus(ws.userId, true);
+        this.broadcastStatus(ws.userId, true);
+
+        ws.on('pong', () => {
+          ws.isAlive = true;
+        });
+
+        ws.on('message', async (data) => {
+          try {
+            const payload = JSON.parse(data.toString()) as IncomingSocketPayload;
+            await this.handleMessage(ws, payload);
+          } catch {
+            ws.send(JSON.stringify({ type: 'error', message: 'Invalid payload' }));
+          }
+        });
+
+        ws.on('close', async () => {
+          if (ws.userId) {
+            this.clients.delete(ws.userId);
+            await chatService.updateUserOnlineStatus(ws.userId, false);
+            this.broadcastStatus(ws.userId, false);
+          }
+        });
+      } catch {
+        ws.close(4002, 'Unauthorized: Invalid token');
+      }
+    });
+
+    setInterval(() => {
+      this.wss.clients.forEach((client) => {
+        const ws = client as AuthenticatedSocket;
+        if (!ws.isAlive) {
+          ws.terminate();
+          return;
+        }
+        ws.isAlive = false;
+        ws.ping();
+      });
+    }, 30000);
+  }
+
+  private async handleMessage(sender: AuthenticatedSocket, payload: IncomingSocketPayload) {
+    const { type, recipientId, content } = payload;
+
+    if (type === 'chat_message') {
+      if (sender.userId) {
+        let trimmedContent = '';
+        if (content) {
+          trimmedContent = content.trim();
+        }
+
+        if (!recipientId || !trimmedContent) {
+          return;
+        }
+
+        const isMatched = await chatService.checkMutualMatch(sender.userId, recipientId);
+        if (!isMatched) {
+          sender.send(JSON.stringify({ type: 'error', message: 'You can only message mutual matches' }));
+          return;
+        }
+
+        const savedMsg = await chatService.saveMessage(sender.userId, recipientId, trimmedContent);
+        const messageData = { type: 'chat_message', message: savedMsg };
+
+        const recipientWs = this.clients.get(recipientId);
+        if (recipientWs) {
+          if (recipientWs.readyState === WebSocket.OPEN) {
+            recipientWs.send(JSON.stringify(messageData));
+          }
+        }
+
+        sender.send(JSON.stringify(messageData));
+      }
+    }
+  }
+
+  private broadcastStatus(userId: number, isOnline: boolean) {
+    const payload = JSON.stringify({ type: 'user_status', userId, isOnline });
+    this.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(payload);
+      }
+    });
+  }
+}

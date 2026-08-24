@@ -1,0 +1,160 @@
+import pool from '../../config/db';
+
+export interface UserProfileData {
+  userId: number;
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  gender: string | null;
+  sexualPreference: string | null;
+  biography: string | null;
+  fameRating: number;
+  latitude: number | null;
+  longitude: number | null;
+  isCustomLocation: boolean;
+  isOnline: boolean;
+  lastSeen: Date | null;
+  tags: string[];
+  pictures: Array<{ id: number; url: string; isProfilePicture: boolean }>;
+  // Only populated when fetched via getProfileByUserId(targetId, viewerId)
+  hasLikedViewer?: boolean;
+  isConnected?: boolean;
+}
+
+export async function getProfileByUserId(
+  userId: number,
+  viewerId?: number
+): Promise<UserProfileData | null> {
+  const userRes = await pool.query(
+    `SELECT u.id, u.username, u.email, u.first_name, u.last_name,
+            p.gender, p.sexual_preference, p.biography, p.fame_rating,
+            p.latitude, p.longitude, p.is_custom_location, p.is_online, p.last_seen
+     FROM users u
+     LEFT JOIN profiles p ON u.id = p.user_id
+     WHERE u.id = $1`,
+    [userId]
+  );
+
+  if (userRes.rows.length === 0) {
+    return null;
+  }
+
+  const user = userRes.rows[0];
+
+  const tagsRes = await pool.query(
+    `SELECT t.name FROM tags t
+     JOIN profile_tags pt ON t.id = pt.tag_id
+     WHERE pt.user_id = $1`,
+    [userId]
+  );
+
+  const picturesRes = await pool.query(
+    `SELECT id, url, is_profile_picture FROM pictures WHERE user_id = $1 ORDER BY id ASC`,
+    [userId]
+  );
+
+  const profile: UserProfileData = {
+    userId: user.id,
+    username: user.username,
+    email: user.email,
+    firstName: user.first_name,
+    lastName: user.last_name,
+    gender: user.gender,
+    sexualPreference: user.sexual_preference,
+    biography: user.biography,
+    fameRating: parseFloat(user.fame_rating),
+    latitude: user.latitude !== null ? parseFloat(user.latitude) : null,
+    longitude: user.longitude !== null ? parseFloat(user.longitude) : null,
+    isCustomLocation: user.is_custom_location,
+    isOnline: user.is_online,
+    lastSeen: user.last_seen,
+    tags: tagsRes.rows.map((row) => row.name),
+    pictures: picturesRes.rows.map((row) => ({
+      id: row.id,
+      url: row.url,
+      isProfilePicture: row.is_profile_picture,
+    })),
+  };
+
+  // If a viewer is looking at someone else's profile, tell them the relationship state
+  if (viewerId !== undefined && viewerId !== userId) {
+    const likeRes = await pool.query(
+      `SELECT
+         EXISTS(SELECT 1 FROM likes WHERE liker_id = $1 AND liked_id = $2) AS viewer_liked_them,
+         EXISTS(SELECT 1 FROM likes WHERE liker_id = $2 AND liked_id = $1) AS they_liked_viewer`,
+      [viewerId, userId]
+    );
+    const { viewer_liked_them, they_liked_viewer } = likeRes.rows[0];
+    profile.hasLikedViewer = they_liked_viewer;
+    profile.isConnected = viewer_liked_them && they_liked_viewer;
+  }
+
+  return profile;
+}
+
+export async function updateProfile(
+  userId: number,
+  data: {
+    gender?: string;
+    sexualPreference?: string;
+    biography?: string;
+    latitude?: number;
+    longitude?: number;
+    isCustomLocation?: boolean;
+    tags?: string[];
+  }
+): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `INSERT INTO profiles (user_id, gender, sexual_preference, biography, latitude, longitude, is_custom_location)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (user_id) DO UPDATE SET
+         gender = COALESCE(EXCLUDED.gender, profiles.gender),
+         sexual_preference = COALESCE(EXCLUDED.sexual_preference, profiles.sexual_preference),
+         biography = COALESCE(EXCLUDED.biography, profiles.biography),
+         latitude = COALESCE(EXCLUDED.latitude, profiles.latitude),
+         longitude = COALESCE(EXCLUDED.longitude, profiles.longitude),
+         is_custom_location = COALESCE(EXCLUDED.is_custom_location, profiles.is_custom_location)`,
+      [
+        userId,
+        data.gender || null,
+        data.sexualPreference || 'bisexual',
+        data.biography || null,
+        data.latitude ?? null,
+        data.longitude ?? null,
+        data.isCustomLocation ?? false,
+      ]
+    );
+
+    if (data.tags) {
+      await client.query(`DELETE FROM profile_tags WHERE user_id = $1`, [userId]);
+
+      for (const tagName of data.tags) {
+        const cleanTag = tagName.trim().toLowerCase();
+        if (!cleanTag) continue;
+
+        const tagRes = await client.query<{ id: number }>(
+          `INSERT INTO tags (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+          [cleanTag]
+        );
+        const tagId = tagRes.rows[0].id;
+
+        await client.query(
+          `INSERT INTO profile_tags (user_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [userId, tagId]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+  } catch (err: unknown) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}

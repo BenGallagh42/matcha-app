@@ -1,0 +1,49 @@
+import bcrypt from 'bcrypt';
+import { FORBIDDEN_PASSWORDS } from './forbiddenPasswords';
+
+const SALT_ROUNDS = 10;
+
+export interface PasswordValidationResult {
+  isValid: boolean;
+  error?: string;
+}
+
+export function validatePasswordPolicy(password: string): PasswordValidationResult {
+  if (!password || password.length < 8) {
+    return { isValid: false, error: 'Password must be at least 8 characters long' };
+  }
+
+  if (password.length > 100) {
+    return { isValid: false, error: 'Password cannot exceed 100 characters' };
+  }
+
+  if (FORBIDDEN_PASSWORDS.has(password.toLowerCase())) {
+    return { isValid: false, error: 'Password is too common or weak' };
+  }
+
+  const hasUpper = /[A-Z]/.test(password);
+  const hasLower = /[a-z]/.test(password);
+  const hasDigit = /[0-9]/.test(password);
+  const hasSpecial = /[@$!%*?&#^()_+\-=\[\]{}|;:',.<>~`]/.test(password);
+
+  if (!hasUpper || !hasLower || !hasDigit || !hasSpecial) {
+    return {
+      isValid: false,
+      error: 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character',
+    };
+  }
+
+  return { isValid: true };
+}
+
+export const validatePasswordComplexity = validatePasswordPolicy;
+
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, SALT_ROUNDS);
+}
+
+export async function comparePassword(plainText: string, hash: string): Promise<boolean> {
+  return bcrypt.compare(plainText, hash);
+}
+
+export const verifyPassword = comparePassword;

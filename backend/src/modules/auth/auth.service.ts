@@ -1,0 +1,153 @@
+import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
+import pool from '../../config/db';
+import { env } from '../../config/env';
+import { hashPassword, comparePassword, validatePasswordPolicy } from '../../utils/password.util';
+import { sendVerificationEmail, sendPasswordResetEmail } from '../../utils/mailer';
+
+export interface RegisterUserData {
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  password: string;
+}
+
+export interface LoginUserData {
+  username: string;
+  password: string;
+}
+
+export async function registerUser(data: RegisterUserData): Promise<{ id: number; email: string; username: string }> {
+  const existingUser = await pool.query(
+    'SELECT id FROM users WHERE email = $1 OR username = $2',
+    [data.email, data.username]
+  );
+
+  if (existingUser.rows.length > 0) {
+    throw new Error('Email or username is already taken');
+  }
+
+  const passwordHash = await hashPassword(data.password);
+  const verificationToken = crypto.randomBytes(32).toString('hex');
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const userRes = await client.query<{ id: number; email: string; username: string }>(
+      `INSERT INTO users (email, username, first_name, last_name, password_hash, verification_token)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, email, username`,
+      [data.email, data.username, data.firstName, data.lastName, passwordHash, verificationToken]
+    );
+
+    const user = userRes.rows[0];
+
+    await client.query(
+      `INSERT INTO profiles (user_id, gender, sexual_preference, biography)
+       VALUES ($1, $2, $3, $4)`,
+      [user.id, null, 'bisexual', '']
+    );
+
+    await client.query('COMMIT');
+
+    await sendVerificationEmail(user.email, verificationToken);
+
+    return user;
+  } catch (err: unknown) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function verifyEmailToken(token: string): Promise<void> {
+  const result = await pool.query(
+    'UPDATE users SET is_verified = TRUE, verification_token = NULL WHERE verification_token = $1 RETURNING id',
+    [token]
+  );
+
+  if (result.rows.length === 0) {
+    throw new Error('Invalid or expired verification token');
+  }
+}
+
+export async function authenticateUser(data: LoginUserData): Promise<{ token: string; user: { id: number; username: string; email: string } }> {
+  const result = await pool.query(
+    'SELECT id, username, email, password_hash, is_verified FROM users WHERE username = $1 OR email = $1',
+    [data.username]
+  );
+
+  if (result.rows.length === 0) {
+    throw new Error('Invalid credentials');
+  }
+
+  const user = result.rows[0];
+
+  const isValidPassword = await comparePassword(data.password, user.password_hash);
+  if (!isValidPassword) {
+    throw new Error('Invalid credentials');
+  }
+
+  if (!user.is_verified) {
+    throw new Error('Please verify your email address before logging in');
+  }
+
+  const token = jwt.sign(
+    { userId: user.id, username: user.username },
+    env.JWT_SECRET,
+    { expiresIn: '24h' }
+  );
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+    },
+  };
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const result = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+  if (result.rows.length === 0) {
+    return;
+  }
+
+  const userId = result.rows[0].id;
+  const resetToken = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await pool.query(
+    'UPDATE users SET reset_token = $1, reset_token_expires_at = $2 WHERE id = $3',
+    [resetToken, expiresAt, userId]
+  );
+
+  await sendPasswordResetEmail(email, resetToken);
+}
+
+export async function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  const passwordCheck = validatePasswordPolicy(newPassword);
+  if (!passwordCheck.isValid) {
+    throw new Error(passwordCheck.error || 'Invalid password');
+  }
+
+  const result = await pool.query(
+    'SELECT id FROM users WHERE reset_token = $1 AND reset_token_expires_at > NOW()',
+    [token]
+  );
+  if (result.rows.length === 0) {
+    throw new Error('Invalid or expired reset token');
+  }
+
+  const userId = result.rows[0].id;
+  const passwordHash = await hashPassword(newPassword);
+
+  await pool.query(
+    'UPDATE users SET password_hash = $1, reset_token = NULL, reset_token_expires_at = NULL WHERE id = $2',
+    [passwordHash, userId]
+  );
+}
