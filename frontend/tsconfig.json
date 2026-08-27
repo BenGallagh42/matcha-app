@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    /* Output target: modern browsers, so we don't down-compile more than needed. */
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "useDefineForClassFields": true,
+
+    /* Vite does the actual compiling; tsc only type-checks. */
+    "noEmit": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+
+    /* React 17+ JSX transform: no need to `import React` just to write JSX. */
+    "jsx": "react-jsx",
+
+    /* Strictness. The subject forbids unhandled errors in the browser console,
+       and most of those start life as a type error we chose to ignore. */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+
+    /* Lets us write `import { api } from '@/api/client'` instead of '../../api/client'.
+       Must be kept in sync with the `resolve.alias` block in vite.config.ts. */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

@@ -1,0 +1,15 @@
+/* Tailwind v4 is configured from CSS, not from a tailwind.config.js file.
+   This single import pulls in the reset, the utility classes and the theme. */
+@import 'tailwindcss';
+
+/* The app shell is a header / main / footer column that always fills the viewport,
+   so the footer sits at the bottom even on short pages. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-neutral-50 text-neutral-900 antialiased;
+}
