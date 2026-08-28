@@ -75,3 +75,28 @@ export async function handleUnlikeUser(req: AuthenticatedRequest, res: Response)
     res.status(400).json({ error: getErrorMessage(err, 'Failed to unlike user') });
   }
 }
+
+export async function handleUnblockUser(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const blockerId = req.user!.userId;
+    const blockedId = parseParamId(req.params.id);
+    if (isNaN(blockedId)) {
+      res.status(400).json({ error: 'Invalid user ID' });
+      return;
+    }
+    await interactionsService.unblockUser(blockerId, blockedId);
+    res.json({ message: 'User unblocked successfully' });
+  } catch (err: unknown) {
+    res.status(400).json({ error: getErrorMessage(err, 'Failed to unblock user') });
+  }
+}
+
+export async function handleGetBlockedUsers(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.user!.userId;
+    const blockedUsers = await interactionsService.getBlockedUsers(userId);
+    res.json(blockedUsers);
+  } catch (err: unknown) {
+    res.status(500).json({ error: 'Failed to fetch blocked users' });
+  }
+}

@@ -1,4 +1,6 @@
+import crypto from 'crypto';
 import pool from '../../config/db';
+import { sendVerificationEmail } from '../../utils/mailer';
 
 export interface UserProfileData {
   userId: number;
@@ -9,9 +11,12 @@ export interface UserProfileData {
   gender: string | null;
   sexualPreference: string | null;
   biography: string | null;
+  birthdate: string | null;
+  age: number | null;
   fameRating: number;
   latitude: number | null;
   longitude: number | null;
+  locationName: string | null;
   isCustomLocation: boolean;
   isOnline: boolean;
   lastSeen: Date | null;
@@ -27,8 +32,10 @@ export async function getProfileByUserId(
 ): Promise<UserProfileData | null> {
   const userRes = await pool.query(
     `SELECT u.id, u.username, u.email, u.first_name, u.last_name,
-            p.gender, p.sexual_preference, p.biography, p.fame_rating,
-            p.latitude, p.longitude, p.is_custom_location, p.is_online, p.last_seen
+            p.gender, p.sexual_preference, p.biography, p.birthdate,
+            EXTRACT(YEAR FROM AGE(NOW(), p.birthdate))::int as age,
+            p.fame_rating, p.latitude, p.longitude, p.location_name,
+            p.is_custom_location, p.is_online, p.last_seen
      FROM users u
      LEFT JOIN profiles p ON u.id = p.user_id
      WHERE u.id = $1`,
@@ -62,9 +69,12 @@ export async function getProfileByUserId(
     gender: user.gender,
     sexualPreference: user.sexual_preference,
     biography: user.biography,
+    birthdate: user.birthdate ? new Date(user.birthdate).toISOString().split('T')[0] : null,
+    age: user.age !== null ? parseInt(user.age, 10) : null,
     fameRating: parseFloat(user.fame_rating),
     latitude: user.latitude !== null ? parseFloat(user.latitude) : null,
     longitude: user.longitude !== null ? parseFloat(user.longitude) : null,
+    locationName: user.location_name,
     isCustomLocation: user.is_custom_location,
     isOnline: user.is_online,
     lastSeen: user.last_seen,
@@ -100,8 +110,10 @@ export async function updateProfile(
     gender?: string;
     sexualPreference?: string;
     biography?: string;
+    birthdate?: string;
     latitude?: number;
     longitude?: number;
+    locationName?: string;
     isCustomLocation?: boolean;
     tags?: string[];
   }
@@ -110,13 +122,48 @@ export async function updateProfile(
   try {
     await client.query('BEGIN');
 
+    // 1. Validate Birthdate (Must be 18+)
+    if (data.birthdate !== undefined) {
+      const birthDateObj = new Date(data.birthdate);
+      if (isNaN(birthDateObj.getTime())) {
+        throw new Error('Invalid birthdate format. Expected YYYY-MM-DD.');
+      }
+      const ageMs = Date.now() - birthDateObj.getTime();
+      const ageDate = new Date(ageMs);
+      const calculatedAge = Math.abs(ageDate.getUTCFullYear() - 1970);
+      if (calculatedAge < 18) {
+        throw new Error('You must be at least 18 years old.');
+      }
+    }
+
+    // 2. User Credentials & Email Uniqueness Check
+    let newVerificationToken: string | null = null;
+    let targetEmail: string | null = null;
+
     if (data.firstName || data.lastName || data.email) {
       const currentUserRes = await client.query(`SELECT email FROM users WHERE id = $1`, [userId]);
       const currentEmail = currentUserRes.rows[0]?.email;
 
       let emailChanged = false;
-      if (data.email && data.email.trim().toLowerCase() !== currentEmail?.toLowerCase()) {
-        emailChanged = true;
+      if (data.email) {
+        targetEmail = data.email.trim().toLowerCase();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(targetEmail)) {
+          throw new Error('Please provide a valid email address.');
+        }
+
+        if (targetEmail !== currentEmail?.toLowerCase()) {
+          const duplicateCheck = await client.query(
+            `SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2`,
+            [targetEmail, userId]
+          );
+          if (duplicateCheck.rows.length > 0) {
+            throw new Error('Email address is already in use by another account.');
+          }
+
+          emailChanged = true;
+          newVerificationToken = crypto.randomBytes(32).toString('hex');
+        }
       }
 
       await client.query(
@@ -124,39 +171,47 @@ export async function updateProfile(
          SET first_name = COALESCE($1, first_name),
              last_name = COALESCE($2, last_name),
              email = COALESCE($3, email),
-             is_verified = CASE WHEN $4 = TRUE THEN FALSE ELSE is_verified END
-         WHERE id = $5`,
+             is_verified = CASE WHEN $4 = TRUE THEN FALSE ELSE is_verified END,
+             verification_token = CASE WHEN $4 = TRUE THEN $5 ELSE verification_token END
+         WHERE id = $6`,
         [
           data.firstName ? data.firstName.trim() : null,
           data.lastName ? data.lastName.trim() : null,
-          data.email ? data.email.trim().toLowerCase() : null,
+          targetEmail,
           emailChanged,
+          newVerificationToken,
           userId,
         ]
       );
     }
 
+    // 3. Profiles Table Upsert
     await client.query(
-      `INSERT INTO profiles (user_id, gender, sexual_preference, biography, latitude, longitude, is_custom_location)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO profiles (user_id, gender, sexual_preference, biography, birthdate, latitude, longitude, location_name, is_custom_location)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (user_id) DO UPDATE SET
          gender = COALESCE(EXCLUDED.gender, profiles.gender),
          sexual_preference = COALESCE(EXCLUDED.sexual_preference, profiles.sexual_preference),
          biography = COALESCE(EXCLUDED.biography, profiles.biography),
+         birthdate = COALESCE(EXCLUDED.birthdate, profiles.birthdate),
          latitude = COALESCE(EXCLUDED.latitude, profiles.latitude),
          longitude = COALESCE(EXCLUDED.longitude, profiles.longitude),
+         location_name = COALESCE(EXCLUDED.location_name, profiles.location_name),
          is_custom_location = COALESCE(EXCLUDED.is_custom_location, profiles.is_custom_location)`,
       [
         userId,
         data.gender || null,
         data.sexualPreference || 'bisexual',
         data.biography || null,
+        data.birthdate || null,
         data.latitude ?? null,
         data.longitude ?? null,
+        data.locationName || null,
         data.isCustomLocation ?? false,
       ]
     );
 
+    // 4. Tags Reset & Upsert
     if (data.tags) {
       await client.query(`DELETE FROM profile_tags WHERE user_id = $1`, [userId]);
 
@@ -178,6 +233,13 @@ export async function updateProfile(
     }
 
     await client.query('COMMIT');
+
+    // 5. Send Verification Email asynchronously if email changed
+    if (newVerificationToken && targetEmail) {
+      sendVerificationEmail(targetEmail, newVerificationToken).catch((err) => {
+        console.error('Failed to send email verification update link:', err);
+      });
+    }
   } catch (err: unknown) {
     await client.query('ROLLBACK');
     throw err;

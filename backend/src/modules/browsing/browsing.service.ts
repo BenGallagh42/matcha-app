@@ -14,7 +14,7 @@ export interface CandidateRow {
   latitude: number;
   longitude: number;
   birthdate: string | null;
-  age: number;
+  age: number | null;
   avatar_url: string | null;
   tags: string[];
   common_tags_count: number;
@@ -108,7 +108,7 @@ export async function getBrowsingCandidates(
     SELECT u.id, u.username, u.first_name, u.last_name, p.is_online,
            p.gender, COALESCE(p.sexual_preference, 'bisexual') as sexual_preference,
            p.biography, p.fame_rating, p.latitude, p.longitude, p.birthdate,
-           COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25)::int as age,
+           EXTRACT(YEAR FROM AGE(NOW(), p.birthdate))::int as age,
            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url,
            ARRAY(SELECT t.name FROM tags t JOIN profile_tags pt ON t.id = pt.tag_id WHERE pt.user_id = u.id) as tags,
            (
@@ -131,38 +131,36 @@ export async function getBrowsingCandidates(
 
   const params: (string | number | string[])[] = [userId];
 
-  // Two-way orientation matching for suggestions/browsing mode (skipped if explicit search)
-  if (!isSearch) {
-    query += `
-      AND (
-        CASE
-          WHEN $2 = 'male' THEN p.gender = 'male'
-          WHEN $2 = 'female' THEN p.gender = 'female'
-          ELSE TRUE
-        END
-      )
-      AND (
-        CASE
-          WHEN COALESCE(p.sexual_preference, 'bisexual') = 'male' THEN $3 = 'male'
-          WHEN COALESCE(p.sexual_preference, 'bisexual') = 'female' THEN $3 = 'female'
-          ELSE TRUE
-        END
-      )
-    `;
-    params.push(
-      currentUser.sexual_preference === 'male' ? 'male' : currentUser.sexual_preference === 'female' ? 'female' : 'bisexual',
-      currentUser.gender || 'other'
-    );
-  }
+  // Apply Two-Way Orientation Matching (Applied both for suggestion and search modes)
+  query += `
+    AND (
+      CASE
+        WHEN $2 = 'male' THEN p.gender = 'male'
+        WHEN $2 = 'female' THEN p.gender = 'female'
+        ELSE TRUE
+      END
+    )
+    AND (
+      CASE
+        WHEN COALESCE(p.sexual_preference, 'bisexual') = 'male' THEN $3 = 'male'
+        WHEN COALESCE(p.sexual_preference, 'bisexual') = 'female' THEN $3 = 'female'
+        ELSE TRUE
+      END
+    )
+  `;
+  params.push(
+    currentUser.sexual_preference === 'male' ? 'male' : currentUser.sexual_preference === 'female' ? 'female' : 'bisexual',
+    currentUser.gender || 'other'
+  );
 
   // Age Filtering
   if (filters.minAge) {
     params.push(Number(filters.minAge));
-    query += ` AND COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25) >= $${params.length}`;
+    query += ` AND EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)) >= $${params.length}`;
   }
   if (filters.maxAge) {
     params.push(Number(filters.maxAge));
-    query += ` AND COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25) <= $${params.length}`;
+    query += ` AND EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)) <= $${params.length}`;
   }
 
   // Fame Rating Filtering
@@ -175,7 +173,7 @@ export async function getBrowsingCandidates(
     query += ` AND p.fame_rating <= $${params.length}`;
   }
 
-  // Tag Filtering (for search)
+  // Tag Filtering
   if (filters.tags) {
     const filterTags = Array.isArray(filters.tags)
       ? filters.tags
@@ -215,7 +213,7 @@ export async function getBrowsingCandidates(
 
   candidates.sort((a, b) => {
     if (sortBy === 'age') {
-      return (a.age - b.age) * order;
+      return ((a.age || 0) - (b.age || 0)) * order;
     }
     if (sortBy === 'fame') {
       return (a.fame_rating - b.fame_rating) * order;

@@ -1,10 +1,3 @@
-// strict sanitization and validation for
-// - /register
-// - /login
-// - /forgot-password
-// - /reset-password
-// email format, username regex and clean name checks
-
 import { validatePasswordPolicy } from '../utils/password.util';
 
 export interface ValidationResult {
