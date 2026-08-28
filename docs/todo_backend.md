@@ -1,106 +1,98 @@
 # Backend TODO — owner: Tony
 
-Status: backend v1 is in place (auth, profiles, pictures, interactions, chat WS, notifications,
-schema, 500-profile seed, Docker, 11 unit test files). Everything below is a gap against the
-subject, found by reading the code on 2026-08-27.
+Last reviewed against `backend-v2` @ `ef46a1c`. On that branch `tsc` is clean and all 63 tests
+pass across 15 files.
 
-Legend: **[BLOCKER]** = frontend pages cannot be built or defended without it.
-
----
-
-## 1. Sexual-orientation matching is not implemented — [BLOCKER]
-
-[browsing.service.ts:88](../backend/src/modules/browsing/browsing.service.ts#L88) selects the current
-user's `gender` and `sexual_preference` into `currentUser`, then never uses either value. The
-candidate query has no gender/preference clause at all, so every user currently sees every other user.
-
-Subject IV.3 requires: a heterosexual woman sees only male profiles, bisexuality must be handled,
-and a user who has not set an orientation is treated as bisexual by default.
-
-Needs a two-way check — the candidate must match my preference **and** I must match theirs.
-
-## 2. Age does not exist in the API — [BLOCKER]
-
-`birthdate DATE` is in [schema.sql:24](../backend/src/db/schema.sql#L24) and the seed fills it, but:
-
-- registration never collects it ([auth.service.ts](../backend/src/modules/auth/auth.service.ts) inserts a profile row with only gender/preference/bio)
-- `updateProfile` never writes it ([profiles.service.ts:94](../backend/src/modules/profiles/profiles.service.ts#L94))
-- `getProfileByUserId` never returns it or a computed age
-- `minAge` / `maxAge` are declared on `BrowsingFilters` but never reach the SQL
-
-So real (non-seeded) users have `birthdate = NULL` and age filtering is dead. Needs: collect
-birthdate at registration or in profile setup, return `age` on profile and candidate payloads,
-apply the age range in the browsing query.
-
-## 3. No sorting anywhere — [BLOCKER]
-
-Subject IV.3 and IV.4 both require results sortable by **age, location, fame rating, and common tags**.
-`getBrowsingCandidates` returns rows in whatever order Postgres gives them. Needs a `sortBy` +
-`order` query param on browsing and search.
-
-## 4. Common-tag matching is not used for ranking
-
-Tags are returned per candidate via the `ARRAY(...)` subquery, but shared-tag count is never computed
-or used. Subject IV.3 lists "highest number of common tags" as one of the three ranking criteria
-(alongside proximity and fame rating), with priority given to users in the same geographic area.
-
-## 5. No advanced search endpoint — [BLOCKER]
-
-Subject IV.4 ("Research") requires a separate advanced search by age range, fame-rating range,
-location, and one or more interest tags — sortable and filterable like the suggestions list.
-Only `GET /api/browsing/match` exists, and it accepts just `minFame` and `maxDistance`.
-
-## 6. Notifications are never pushed over the WebSocket — [BLOCKER]
-
-[interactions.service.ts](../backend/src/modules/interactions/interactions.service.ts) calls
-`createNotification()`, which only does an `INSERT`. [chat.gateway.ts](../backend/src/modules/chat/chat.gateway.ts)
-handles exactly two outbound types: `chat_message` and `user_status`. Nothing emits a notification event.
-
-Result: a like, view, match or unlike is only discovered on page refresh. Subject IV.7 requires
-real-time delivery with a **maximum 10-second delay**, visible from any page.
-
-Needs the gateway's client registry exposed (singleton / event emitter) so `createNotification` can
-push a `{ type: 'notification', notification: {...} }` frame to the recipient if they're connected.
-The five required events: like received, profile viewed, message received, like reciprocated (match),
-connected user unliked you.
-
-## 7. No "who viewed me" / "who liked me" endpoints — [BLOCKER]
-
-Subject IV.2 requires users to see who visited their profile and who liked them. The `views` and
-`likes` tables hold the data; no route exposes it. Needs `GET /api/profiles/me/views` and
-`GET /api/profiles/me/likes`.
-
-## 8. Cannot update first name, last name, or email — [BLOCKER]
-
-Subject IV.2: "Users must be able to modify this information at any time, as well as update their
-last name, first name, and email address." `updateProfile` only writes to the `profiles` table —
-it never touches `users`. Changing email should re-trigger verification.
-
-## 9. No unread-message count, nothing marks messages read outside chat history — [BLOCKER]
-
-Subject IV.6: users must see from **any** page when they receive a new message. `messages.is_read`
-exists and `getChatHistory` marks a thread read as a side effect, but there is no endpoint returning
-an unread count or a conversation list. Needs `GET /api/chat/conversations` (matches + last message
-+ unread count) and/or an unread total.
-
-## 10. Location is incomplete
-
-`location_name` is declared in the schema and written by the seed ("Bangkok, Thailand") but never set
-by the app. `is_custom_location` is stored but nothing distinguishes GPS from manual entry downstream.
-Subject IV.2 requires neighbourhood-level GPS with explicit consent, and a working manual fallback
-(city or neighbourhood) when the user opts out — plus the ability to change it later. Decide who
-resolves coordinates to a place name (backend reverse-geocode vs frontend sends the string) and
-whether there's an IP-based fallback.
+**Cleared since the last version of this file:** two-way orientation matching, age filtering,
+sorting (age/distance/fame/commonTags), common-tag ranking, advanced search, WebSocket-pushed
+notifications, `GET /profiles/me/views` + `/me/likes`, name/email updates, chat conversations with
+unread counts, block returning JSON, Multer errors returning 400, HTML escaping removed from
+storage, block suppression on likes/unlikes/views, and DB indexes. Those are all deleted from this
+file — what follows is only what is still open.
 
 ---
 
-## Additional issues found while verifying the endpoints
+## Critical
 
-These are smaller but they touch the "no unhandled errors / correct status codes" rule that gets
-checked hard at defense.
+### 1. Changing your email locks the account permanently
 
-- **`handleBlockUser` returns an empty body.** [interactions.controller.ts:40](../backend/src/modules/interactions/interactions.controller.ts#L40) does `const result = await interactionsService.blockUser(...)` then `res.json(result)`, but `blockUser` returns `void`. Should return a message object like the unlike handler does.
-- **Multer rejections become a 500.** `imageFileFilter` throws for a non-JPEG/PNG/WebP upload, and file-size overruns throw `LIMIT_FILE_SIZE`. Both bypass the controller's try/catch and land in [errorHandler.middleware.ts](../backend/src/middleware/errorHandler.middleware.ts), which answers `500 Internal server error`. A rejected upload is a legitimate error case and must be a `400`.
-- **Names are HTML-escaped before being stored — wrong layer.** [auth.validators.ts:29](../backend/src/validators/auth.validators.ts#L29) runs `sanitizeString()` on username, email, firstName and lastName at registration, so a user called `O'Brien` is written to the database as `O&#x27;Brien` and a company email like `a&b@x.com` becomes `a&amp;b@x.com`. React already escapes everything it renders, so the frontend will display those entities *literally* — the user sees `O&#x27;Brien` on their own profile. Escaping belongs at output, not at rest: the stored value should be the real string. Suggest keeping `sanitizeString` for **validation only** (trim + type check) and dropping the five `.replace()` calls. Two knock-on effects if this changes: the `email` written at registration differs from what the login lookup receives, and existing seeded/registered rows would need a one-off cleanup. Flagging it rather than changing it — backend call.
-- **`shared/types.ts` only covers auth.** Profile, candidate, message and notification shapes are duplicated ad hoc. Worth promoting the real payload types into `shared/` so the frontend and backend stay in sync — I'll be importing from there.
-- **`GET /api/profiles/:userId` logs a view even for a blocked user**, and blocks don't suppress notification creation. Subject IV.5 says a blocked user must generate no notifications.
+[profiles.service.ts:127](../backend/src/modules/profiles/profiles.service.ts) sets `is_verified = FALSE`
+when the email changes, but never issues a new `verification_token` and never sends a verification
+email.
+
+Checked every reference on the branch: `verification_token` is written only at registration
+([auth.service.ts:39](../backend/src/modules/auth/auth.service.ts)) and set to `NULL` on first
+verify ([auth.service.ts:68](../backend/src/modules/auth/auth.service.ts)). Login refuses
+unverified accounts ([auth.service.ts:94](../backend/src/modules/auth/auth.service.ts)).
+
+So the sequence is: user updates their email → `is_verified` false → cannot log in → no token
+exists anywhere → **no way back into the account, ever.**
+
+Fix: on email change, generate a fresh `verification_token` and call `sendVerificationEmail()` with
+the new address, same as registration does. Editing your email is an explicit subject requirement
+(IV.2), so an evaluator will walk straight into this.
+
+---
+
+## Still required by the subject
+
+### 2. `birthdate` cannot be set by anyone, so every real user is 25
+
+The browsing query reads age as
+`COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25)::int`
+([browsing.service.ts:111](../backend/src/modules/browsing/browsing.service.ts)), and age filtering
+uses the same expression.
+
+But no code path ever writes `birthdate`. Registration doesn't collect it, `updateProfile` doesn't
+accept it. Only the 500 seeded profiles have one. Every genuinely registered account silently
+becomes 25 years old, and the `COALESCE` hides that instead of surfacing it — age filters look
+like they work because the seed data is populated.
+
+Needs: accept `birthdate` in the profile update payload (and/or at registration), validate 18+, and
+drop the `COALESCE` default so a missing birthdate is visible rather than fabricated.
+
+### 3. Age is missing from the profile payload
+
+`UserProfileData` has no `age` or `birthdate` field, so `GET /api/profiles/:userId` can't show a
+user's age. Browsing candidates carry `age`, profiles don't. The profile view page needs it —
+subject IV.5 says profiles display all available information except email and password.
+
+### 4. Location is still incomplete
+
+`location_name` is in the schema and written by the seed ("Bangkok, Thailand") but never set by the
+app, and nothing downstream distinguishes a GPS fix from a manual entry. Subject IV.2 requires
+neighbourhood-level GPS with explicit consent plus a working manual fallback (city or
+neighbourhood) when the user opts out, editable later.
+
+Open question worth settling before the frontend builds the location step: does the backend
+reverse-geocode the coordinates into `location_name`, or does the frontend send the string?
+
+---
+
+## Smaller
+
+- **Email uniqueness isn't checked on update.** `users.email` is `UNIQUE`, so updating to an
+  address that already exists throws a raw Postgres error that reaches the client as
+  `duplicate key value violates unique constraint "users_email_key"`. Should be a clean
+  `400 { error: "Email already in use" }`. Same for the format — the update path doesn't validate
+  the email at all.
+- **`validateForgotPasswordPayload` and `validateResetPasswordPayload` are dead code.** Both were
+  added to [auth.validators.ts](../backend/src/validators/auth.validators.ts) but nothing imports
+  them — `auth.controller.ts` still uses its own inline checks. Either wire them up or drop them.
+- **No unblock endpoint,** and no way to list who you've blocked. A user can block and never undo it.
+- **`shared/types.ts` still only covers auth.** `UserProfileData`, `BrowsingCandidate`,
+  `ConversationSummary`, `InteractionUserSummary`, `MessageRow` and `NotificationRow` are named in
+  ENDPOINTS.md but defined only inside backend modules. Promoting them to `shared/` would keep the
+  frontend and backend from drifting. Until then the frontend keeps its own copies.
+- **Search bypasses orientation matching entirely.** `searchBrowsingCandidates` passes
+  `isSearch = true`, which skips the two-way gender/preference clause. Defensible reading of IV.4,
+  but worth being a deliberate decision rather than a side effect — a straight woman currently gets
+  women in her search results.
+- **`getUserConversations` is N+1.** Two queries per match inside a `for` loop
+  ([chat.service.ts](../backend/src/modules/chat/chat.service.ts)). Also not sorted — conversations
+  come back in match order, not by most recent message.
+- **No pagination on browsing or search.** Every request loads all matching candidates with their
+  tag arrays and sorts in JS. Fine at 500 profiles, worth knowing.
+- **WebSocket frame naming is inconsistent:** `chat_message` and `user_status` are snake_case,
+  `notification:received` is colon-style. Cosmetic — but if it changes, say so, because the
+  frontend switches on these strings.
