@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.middleware';
 import { uploadMiddleware } from '../../middleware/upload.middleware';
-import { handleGetMyProfile, handleGetProfileById, handleUpdateProfile, handleAddPicture, handleSetAvatar, handleDeletePicture } from './profiles.controller';
+import { handleGetMyProfile, handleGetProfileById, handleUpdateProfile, handleAddPicture, handleSetAvatar, handleDeletePicture, handleGetProfileLikes, handleGetProfileViews } from './profiles.controller';
 
 const router = Router();
 
@@ -17,5 +17,8 @@ router.get('/:userId', handleGetProfileById);
 router.post('/me/pictures', uploadMiddleware.single('picture'), handleAddPicture);
 router.put('/me/pictures/:id/avatar', handleSetAvatar);
 router.delete('/me/pictures/:id', handleDeletePicture);
+
+router.get('/me/views', requireAuth, handleGetProfileViews);
+router.get('/me/likes', requireAuth, handleGetProfileLikes);
 
 export default router;

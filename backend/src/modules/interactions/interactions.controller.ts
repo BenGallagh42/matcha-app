@@ -37,8 +37,8 @@ export async function handleBlockUser(req: AuthenticatedRequest, res: Response):
   try {
     const blockerId = req.user!.userId;
     const blockedId = parseParamId(req.params.id);
-    const result = await interactionsService.blockUser(blockerId, blockedId);
-    res.json(result);
+    await interactionsService.blockUser(blockerId, blockedId);
+    res.json({ message: 'User blocked successfully' });
   } catch (err: unknown) {
     res.status(400).json({ error: getErrorMessage(err, 'Failed to block user') });
   }
@@ -50,10 +50,8 @@ export async function handleReportUser(req: AuthenticatedRequest, res: Response)
     const reportedId = parseParamId(req.params.id);
 
     let reportReason = 'Inappropriate behavior';
-    if (req.body) {
-      if (typeof req.body.reason === 'string') {
-        reportReason = req.body.reason;
-      }
+    if (req.body && typeof req.body.reason === 'string') {
+      reportReason = req.body.reason;
     }
 
     const result = await interactionsService.reportUser(reporterId, reportedId, reportReason);

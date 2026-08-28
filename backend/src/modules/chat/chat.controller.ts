@@ -30,3 +30,13 @@ export async function handleGetChatHistory(req: AuthenticatedRequest, res: Respo
     res.status(400).json({ error: errorMessage });
   }
 }
+
+export async function handleGetConversations(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.user!.userId;
+    const conversations = await chatService.getUserConversations(userId);
+    res.json(conversations);
+  } catch (err: unknown) {
+    res.status(500).json({ error: 'Failed to fetch user conversations' });
+  }
+}

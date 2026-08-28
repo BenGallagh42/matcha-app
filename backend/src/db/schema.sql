@@ -101,3 +101,8 @@ CREATE TABLE notifications (
     is_read BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX idx_profiles_location ON profiles(latitude, longitude);
+CREATE INDEX idx_profiles_fame ON profiles(fame_rating);
+CREATE INDEX idx_likes_reciprocal ON likes(liked_id, liker_id);
+CREATE INDEX idx_messages_thread ON messages(sender_id, receiver_id);

@@ -3,6 +3,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import * as chatService from './chat.service';
+import { NotificationRow } from '../notifications/notifications.service';
 
 interface AuthenticatedSocket extends WebSocket {
   userId?: number;
@@ -16,6 +17,8 @@ interface IncomingSocketPayload {
   content?: string;
 }
 
+let chatGatewayInstance: ChatGateway | null = null;
+
 export class ChatGateway {
   private wss: WebSocketServer;
   private clients: Map<number, AuthenticatedSocket> = new Map();
@@ -23,6 +26,7 @@ export class ChatGateway {
   constructor(server: HttpServer) {
     this.wss = new WebSocketServer({ server, path: '/ws' });
     this.init();
+    chatGatewayInstance = this;
   }
 
   private init() {
@@ -115,16 +119,21 @@ export class ChatGateway {
         const messageData = { type: 'chat_message', message: savedMsg };
 
         const recipientWs = this.clients.get(recipientId);
-        if (recipientWs) {
-          if (recipientWs.readyState === WebSocket.OPEN) {
-            recipientWs.send(JSON.stringify(messageData));
-          }
+        if (recipientWs && recipientWs.readyState === WebSocket.OPEN) {
+          recipientWs.send(JSON.stringify(messageData));
         }
 
         sender.send(JSON.stringify(messageData));
       }
     }
   }
+
+public sendNotification(recipientId: number, notification: NotificationRow): void {
+  const ws = this.clients.get(recipientId);
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'notification:received', notification }));
+  }
+}
 
   private broadcastStatus(userId: number, isOnline: boolean) {
     const payload = JSON.stringify({ type: 'user_status', userId, isOnline });
@@ -134,4 +143,8 @@ export class ChatGateway {
       }
     });
   }
+}
+
+export function getChatGateway(): ChatGateway | null {
+  return chatGatewayInstance;
 }

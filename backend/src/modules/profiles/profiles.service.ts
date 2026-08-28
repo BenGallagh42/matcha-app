@@ -17,7 +17,6 @@ export interface UserProfileData {
   lastSeen: Date | null;
   tags: string[];
   pictures: Array<{ id: number; url: string; isProfilePicture: boolean }>;
-  // Only populated when fetched via getProfileByUserId(targetId, viewerId)
   hasLikedViewer?: boolean;
   isConnected?: boolean;
 }
@@ -77,7 +76,6 @@ export async function getProfileByUserId(
     })),
   };
 
-  // If a viewer is looking at someone else's profile, tell them the relationship state
   if (viewerId !== undefined && viewerId !== userId) {
     const likeRes = await pool.query(
       `SELECT
@@ -96,6 +94,9 @@ export async function getProfileByUserId(
 export async function updateProfile(
   userId: number,
   data: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
     gender?: string;
     sexualPreference?: string;
     biography?: string;
@@ -108,6 +109,32 @@ export async function updateProfile(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    if (data.firstName || data.lastName || data.email) {
+      const currentUserRes = await client.query(`SELECT email FROM users WHERE id = $1`, [userId]);
+      const currentEmail = currentUserRes.rows[0]?.email;
+
+      let emailChanged = false;
+      if (data.email && data.email.trim().toLowerCase() !== currentEmail?.toLowerCase()) {
+        emailChanged = true;
+      }
+
+      await client.query(
+        `UPDATE users
+         SET first_name = COALESCE($1, first_name),
+             last_name = COALESCE($2, last_name),
+             email = COALESCE($3, email),
+             is_verified = CASE WHEN $4 = TRUE THEN FALSE ELSE is_verified END
+         WHERE id = $5`,
+        [
+          data.firstName ? data.firstName.trim() : null,
+          data.lastName ? data.lastName.trim() : null,
+          data.email ? data.email.trim().toLowerCase() : null,
+          emailChanged,
+          userId,
+        ]
+      );
+    }
 
     await client.query(
       `INSERT INTO profiles (user_id, gender, sexual_preference, biography, latitude, longitude, is_custom_location)
@@ -157,4 +184,55 @@ export async function updateProfile(
   } finally {
     client.release();
   }
+}
+
+export interface InteractionUserSummary {
+  userId: number;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  timestamp: Date;
+}
+
+export async function getProfileViews(userId: number): Promise<InteractionUserSummary[]> {
+  const result = await pool.query(
+    `SELECT u.id as user_id, u.username, u.first_name, u.last_name, v.created_at as timestamp,
+            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url
+     FROM views v
+     JOIN users u ON v.viewer_id = u.id
+     WHERE v.viewed_id = $1
+     ORDER BY v.created_at DESC`,
+    [userId]
+  );
+
+  return result.rows.map((row) => ({
+    userId: row.user_id,
+    username: row.username,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    avatarUrl: row.avatar_url,
+    timestamp: row.timestamp,
+  }));
+}
+
+export async function getProfileLikes(userId: number): Promise<InteractionUserSummary[]> {
+  const result = await pool.query(
+    `SELECT u.id as user_id, u.username, u.first_name, u.last_name, l.created_at as timestamp,
+            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url
+     FROM likes l
+     JOIN users u ON l.liker_id = u.id
+     WHERE l.liked_id = $1
+     ORDER BY l.created_at DESC`,
+    [userId]
+  );
+
+  return result.rows.map((row) => ({
+    userId: row.user_id,
+    username: row.username,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    avatarUrl: row.avatar_url,
+    timestamp: row.timestamp,
+  }));
 }

@@ -1,4 +1,5 @@
 import pool from '../../config/db';
+import { getChatGateway } from '../chat/chat.gateway';
 
 export interface NotificationRow {
   id: number;
@@ -43,5 +44,12 @@ export async function createNotification(
      RETURNING id, user_id, type, sender_id, message, is_read, created_at`,
     [userId, senderId, type, message]
   );
-  return result.rows[0];
+
+  const notification = result.rows[0];
+  const gateway = getChatGateway();
+  if (gateway) {
+    gateway.sendNotification(userId, notification);
+  }
+
+  return notification;
 }

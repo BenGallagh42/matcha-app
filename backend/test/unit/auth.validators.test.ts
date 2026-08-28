@@ -1,16 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import {
-  sanitizeString,
-  validateRegisterPayload,
-  validateLoginPayload,
-} from '../../src/validators/auth.validators';
+import { sanitizeString, validateRegisterPayload, validateLoginPayload } from '../../src/validators/auth.validators';
 
 describe('Auth Validators', () => {
   describe('sanitizeString', () => {
-    it('should strip leading/trailing whitespace and escape HTML characters', () => {
+    it('should strip leading/trailing whitespace without escaping raw characters', () => {
       const maliciousInput = '  <script>alert("xss")</script>  ';
       const sanitized = sanitizeString(maliciousInput);
-      expect(sanitized).toBe('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+      expect(sanitized).toBe('<script>alert("xss")</script>');
     });
 
     it('should return an empty string if input is not a string', () => {

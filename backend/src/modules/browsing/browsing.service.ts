@@ -13,8 +13,11 @@ export interface CandidateRow {
   fame_rating: number;
   latitude: number;
   longitude: number;
+  birthdate: string | null;
+  age: number;
   avatar_url: string | null;
   tags: string[];
+  common_tags_count: number;
 }
 
 export interface BrowsingCandidate extends CandidateRow {
@@ -25,7 +28,11 @@ export interface BrowsingFilters {
   minAge?: string | number;
   maxAge?: string | number;
   minFame?: string | number;
+  maxFame?: string | number;
   maxDistance?: string | number;
+  tags?: string | string[];
+  sortBy?: 'age' | 'distance' | 'fame' | 'commonTags';
+  order?: 'asc' | 'desc';
 }
 
 interface UserProfileCheckRow {
@@ -71,7 +78,8 @@ export async function isProfileComplete(userId: number): Promise<boolean> {
 
 export async function getBrowsingCandidates(
   userId: number,
-  filters: BrowsingFilters = {}
+  filters: BrowsingFilters = {},
+  isSearch: boolean = false
 ): Promise<BrowsingCandidate[]> {
   const complete = await isProfileComplete(userId);
   if (!complete) {
@@ -98,10 +106,17 @@ export async function getBrowsingCandidates(
 
   let query = `
     SELECT u.id, u.username, u.first_name, u.last_name, p.is_online,
-           p.gender, p.sexual_preference, p.biography, p.fame_rating,
-           p.latitude, p.longitude,
+           p.gender, COALESCE(p.sexual_preference, 'bisexual') as sexual_preference,
+           p.biography, p.fame_rating, p.latitude, p.longitude, p.birthdate,
+           COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25)::int as age,
            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url,
-           ARRAY(SELECT t.name FROM tags t JOIN profile_tags pt ON t.id = pt.tag_id WHERE pt.user_id = u.id) as tags
+           ARRAY(SELECT t.name FROM tags t JOIN profile_tags pt ON t.id = pt.tag_id WHERE pt.user_id = u.id) as tags,
+           (
+             SELECT COUNT(*)::int
+             FROM profile_tags pt1
+             JOIN profile_tags pt2 ON pt1.tag_id = pt2.tag_id
+             WHERE pt1.user_id = $1 AND pt2.user_id = u.id
+           ) as common_tags_count
     FROM users u
     JOIN profiles p ON u.id = p.user_id
     WHERE u.id != $1
@@ -114,21 +129,75 @@ export async function getBrowsingCandidates(
       )
   `;
 
-  const params: (string | number)[] = [userId];
+  const params: (string | number | string[])[] = [userId];
 
+  // Two-way orientation matching for suggestions/browsing mode (skipped if explicit search)
+  if (!isSearch) {
+    query += `
+      AND (
+        CASE
+          WHEN $2 = 'male' THEN p.gender = 'male'
+          WHEN $2 = 'female' THEN p.gender = 'female'
+          ELSE TRUE
+        END
+      )
+      AND (
+        CASE
+          WHEN COALESCE(p.sexual_preference, 'bisexual') = 'male' THEN $3 = 'male'
+          WHEN COALESCE(p.sexual_preference, 'bisexual') = 'female' THEN $3 = 'female'
+          ELSE TRUE
+        END
+      )
+    `;
+    params.push(
+      currentUser.sexual_preference === 'male' ? 'male' : currentUser.sexual_preference === 'female' ? 'female' : 'bisexual',
+      currentUser.gender || 'other'
+    );
+  }
+
+  // Age Filtering
+  if (filters.minAge) {
+    params.push(Number(filters.minAge));
+    query += ` AND COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25) >= $${params.length}`;
+  }
+  if (filters.maxAge) {
+    params.push(Number(filters.maxAge));
+    query += ` AND COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25) <= $${params.length}`;
+  }
+
+  // Fame Rating Filtering
   if (filters.minFame) {
     params.push(Number(filters.minFame));
     query += ` AND p.fame_rating >= $${params.length}`;
   }
+  if (filters.maxFame) {
+    params.push(Number(filters.maxFame));
+    query += ` AND p.fame_rating <= $${params.length}`;
+  }
+
+  // Tag Filtering (for search)
+  if (filters.tags) {
+    const filterTags = Array.isArray(filters.tags)
+      ? filters.tags
+      : (filters.tags as string).split(',').map((t) => t.trim());
+    if (filterTags.length > 0) {
+      params.push(filterTags);
+      query += ` AND EXISTS (
+        SELECT 1 FROM profile_tags pt
+        JOIN tags t ON pt.tag_id = t.id
+        WHERE pt.user_id = u.id AND t.name = ANY($${params.length})
+      )`;
+    }
+  }
 
   const candidateRes = await pool.query<CandidateRow>(query, params);
 
-  let maxDistance = 100;
+  let maxDistance = 1000;
   if (filters.maxDistance) {
     maxDistance = Number(filters.maxDistance);
   }
 
-  return candidateRes.rows
+  let candidates = candidateRes.rows
     .map((candidate: CandidateRow): BrowsingCandidate => {
       const distance = calculateDistanceKm(
         currentUser.latitude,
@@ -139,4 +208,31 @@ export async function getBrowsingCandidates(
       return { ...candidate, distance };
     })
     .filter((candidate: BrowsingCandidate) => candidate.distance <= maxDistance);
+
+  // Sorting Logic
+  const sortBy = filters.sortBy || 'distance';
+  const order = filters.order === 'desc' ? -1 : 1;
+
+  candidates.sort((a, b) => {
+    if (sortBy === 'age') {
+      return (a.age - b.age) * order;
+    }
+    if (sortBy === 'fame') {
+      return (a.fame_rating - b.fame_rating) * order;
+    }
+    if (sortBy === 'commonTags') {
+      return (a.common_tags_count - b.common_tags_count) * order;
+    }
+    // Default: distance
+    return (a.distance - b.distance) * order;
+  });
+
+  return candidates;
+}
+
+export async function searchBrowsingCandidates(
+  userId: number,
+  filters: BrowsingFilters = {}
+): Promise<BrowsingCandidate[]> {
+  return getBrowsingCandidates(userId, filters, true);
 }

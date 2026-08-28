@@ -25,18 +25,21 @@ export interface LoginPayloadInput {
   password?: unknown;
 }
 
-// Basic HTML escaping to prevent XSS attacks.
+export interface ForgotPasswordPayloadInput {
+  email?: unknown;
+}
+
+export interface ResetPasswordPayloadInput {
+  token?: unknown;
+  newPassword?: unknown;
+}
+
+// Trims input and ensures string type without HTML escaping at rest.
 export function sanitizeString(str: unknown): string {
   if (typeof str !== 'string') {
     return '';
   }
-  return str
-    .trim()
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#x27;');
+  return str.trim();
 }
 
 // Validates user registration payload
@@ -80,11 +83,7 @@ export function validateRegisterPayload(payload: RegisterPayloadInput): Validati
   // Password policy check
   const passwordCheck = validatePasswordPolicy(password);
   if (!passwordCheck.isValid) {
-    let fallbackError = 'Invalid password';
-    if (passwordCheck.error) {
-      fallbackError = passwordCheck.error;
-    }
-    errors.password = fallbackError;
+    errors.password = passwordCheck.error || 'Invalid password';
   }
 
   return {
@@ -110,6 +109,51 @@ export function validateLoginPayload(payload: LoginPayloadInput): ValidationResu
 
   if (!password) {
     errors.password = 'Password is required';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+// Validates forgot password payload
+export function validateForgotPasswordPayload(payload: ForgotPasswordPayloadInput): ValidationResult {
+  const errors: Record<string, string> = {};
+
+  const email = sanitizeString(payload.email);
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!email) {
+    errors.email = 'Email is required';
+  } else if (!emailRegex.test(email) || email.length > 255) {
+    errors.email = 'Please provide a valid email address';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+// Validates reset password payload
+export function validateResetPasswordPayload(payload: ResetPasswordPayloadInput): ValidationResult {
+  const errors: Record<string, string> = {};
+
+  const token = sanitizeString(payload.token);
+
+  let newPassword = '';
+  if (typeof payload.newPassword === 'string') {
+    newPassword = payload.newPassword;
+  }
+
+  if (!token) {
+    errors.token = 'Reset token is required';
+  }
+
+  const passwordCheck = validatePasswordPolicy(newPassword);
+  if (!passwordCheck.isValid) {
+    errors.newPassword = passwordCheck.error || 'Invalid password';
   }
 
   return {

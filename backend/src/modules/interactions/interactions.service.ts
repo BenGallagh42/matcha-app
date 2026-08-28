@@ -7,6 +7,14 @@ export async function likeUser(likerId: number, likedId: number): Promise<{ isMa
     throw new Error('You cannot like your own profile');
   }
 
+  const blockCheck = await pool.query(
+    `SELECT 1 FROM blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)`,
+    [likerId, likedId]
+  );
+  if (blockCheck.rows.length > 0) {
+    throw new Error('Cannot perform this action due to an active block');
+  }
+
   const avatarRes = await pool.query('SELECT id FROM pictures WHERE user_id = $1 AND is_profile_picture = TRUE', [likerId]);
   if (avatarRes.rows.length === 0) {
     throw new Error('You must upload a profile picture before liking users');
@@ -55,7 +63,13 @@ export async function unlikeUser(likerId: number, likedId: number): Promise<void
   );
 
   if (result.rowCount && result.rowCount > 0) {
-    await createNotification(likedId, likerId, 'unlike', 'A user unliked your profile');
+    const blockCheck = await pool.query(
+      `SELECT 1 FROM blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)`,
+      [likerId, likedId]
+    );
+    if (blockCheck.rows.length === 0) {
+      await createNotification(likedId, likerId, 'unlike', 'A user unliked your profile');
+    }
     await recalculateUserFameRating(likedId);
   }
 }
@@ -63,6 +77,12 @@ export const unlikeProfile = unlikeUser;
 
 export async function logProfileView(viewerId: number, viewedId: number): Promise<void> {
   if (viewerId === viewedId) return;
+
+  const blockCheck = await pool.query(
+    `SELECT 1 FROM blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)`,
+    [viewerId, viewedId]
+  );
+  if (blockCheck.rows.length > 0) return;
 
   await pool.query(
     `INSERT INTO views (viewer_id, viewed_id) VALUES ($1, $2)`,
