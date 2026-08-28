@@ -1,98 +1,90 @@
 # Backend TODO — owner: Tony
 
-Last reviewed against `backend-v2` @ `ef46a1c`. On that branch `tsc` is clean and all 63 tests
-pass across 15 files.
+Last reviewed against `backend-v2` @ `fb69314`. On that branch `tsc` is clean and all 69 tests pass
+across 17 files.
 
-**Cleared since the last version of this file:** two-way orientation matching, age filtering,
-sorting (age/distance/fame/commonTags), common-tag ranking, advanced search, WebSocket-pushed
-notifications, `GET /profiles/me/views` + `/me/likes`, name/email updates, chat conversations with
-unread counts, block returning JSON, Multer errors returning 400, HTML escaping removed from
-storage, block suppression on likes/unlikes/views, and DB indexes. Those are all deleted from this
-file — what follows is only what is still open.
+**Cleared in this round** — removed from this file: the email-change lockout (a new verification
+token is now issued and the email sent), email format + uniqueness validation, `birthdate` write
+path with an 18+ check, `age` / `birthdate` / `locationName` on the profile payload, the
+`COALESCE(..., 25)` fake age, orientation matching now applied to search as well, conversations
+sorted by most recent message, unblock + blocked-users endpoints, and `shared/types.ts` populated.
 
----
-
-## Critical
-
-### 1. Changing your email locks the account permanently
-
-[profiles.service.ts:127](../backend/src/modules/profiles/profiles.service.ts) sets `is_verified = FALSE`
-when the email changes, but never issues a new `verification_token` and never sends a verification
-email.
-
-Checked every reference on the branch: `verification_token` is written only at registration
-([auth.service.ts:39](../backend/src/modules/auth/auth.service.ts)) and set to `NULL` on first
-verify ([auth.service.ts:68](../backend/src/modules/auth/auth.service.ts)). Login refuses
-unverified accounts ([auth.service.ts:94](../backend/src/modules/auth/auth.service.ts)).
-
-So the sequence is: user updates their email → `is_verified` false → cannot log in → no token
-exists anywhere → **no way back into the account, ever.**
-
-Fix: on email change, generate a fresh `verification_token` and call `sendVerificationEmail()` with
-the new address, same as registration does. Editing your email is an explicit subject requirement
-(IV.2), so an evaluator will walk straight into this.
+What follows is only what is still open.
 
 ---
 
-## Still required by the subject
+## 1. `/browsing` returns numbers as strings — and `shared/types.ts` now says otherwise
 
-### 2. `birthdate` cannot be set by anyone, so every real user is 25
+`fame_rating`, `latitude` and `longitude` are `NUMERIC` columns. The `pg` driver returns `NUMERIC`
+as a **JavaScript string** (`"45.00"`), not a number — deliberately, to avoid float precision loss.
 
-The browsing query reads age as
-`COALESCE(EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)), 25)::int`
-([browsing.service.ts:111](../backend/src/modules/browsing/browsing.service.ts)), and age filtering
-uses the same expression.
+[profiles.service.ts](../backend/src/modules/profiles/profiles.service.ts) handles this correctly
+with `parseFloat`. [browsing.service.ts](../backend/src/modules/browsing/browsing.service.ts) does
+not — candidate rows are spread straight into the response at
+`return { ...candidate, distance }`, so the same three columns go out as strings.
 
-But no code path ever writes `birthdate`. Registration doesn't collect it, `updateProfile` doesn't
-accept it. Only the 500 seeded profiles have one. Every genuinely registered account silently
-becomes 25 years old, and the `COALESCE` hides that instead of surfacing it — age filters look
-like they work because the seed data is populated.
+The result is that one API contradicts the other for the same data:
 
-Needs: accept `birthdate` in the profile update payload (and/or at registration), validate 18+, and
-drop the `COALESCE` default so a missing birthdate is visible rather than fabricated.
+```
+GET /api/profiles/me          →  fameRating: 45          (number)
+GET /api/browsing/candidates  →  fame_rating: "45.00"    (string)
+```
 
-### 3. Age is missing from the profile payload
+This got worse this round: `shared/types.ts` now declares `BrowsingCandidate.fame_rating: number`.
+TypeScript does not verify what the database driver actually returns — it simply believes the
+annotation. So the shared contract now **documents the wrong type**, and any code trusting it will
+do `"45.00" + 5` and get `"45.005"` instead of `50`. Sorting only works today because `-` coerces
+strings to numbers; `+` would not.
 
-`UserProfileData` has no `age` or `birthdate` field, so `GET /api/profiles/:userId` can't show a
-user's age. Browsing candidates carry `age`, profiles don't. The profile view page needs it —
-subject IV.5 says profiles display all available information except email and password.
+Fix: `parseFloat` those three fields in `browsing.service.ts` the same way `profiles.service.ts`
+does, so the value matches the declared type.
 
-### 4. Location is still incomplete
+The frontend normalises defensively either way, so nothing breaks whichever order this lands in.
 
-`location_name` is in the schema and written by the seed ("Bangkok, Thailand") but never set by the
-app, and nothing downstream distinguishes a GPS fix from a manual entry. Subject IV.2 requires
-neighbourhood-level GPS with explicit consent plus a working manual fallback (city or
-neighbourhood) when the user opts out, editable later.
+## 2. `shared/types.ts` uses `Date` where the wire carries a string
 
-Open question worth settling before the frontend builds the location step: does the backend
-reverse-geocode the coordinates into `location_name`, or does the frontend send the string?
+`UserProfileData.lastSeen`, `InteractionUserSummary.timestamp` and
+`ConversationSummary.lastMessageCreatedAt` are typed `Date`. That is accurate inside the backend,
+but these types are shared with the frontend, and `JSON.stringify` turns a `Date` into an ISO
+**string**. Anything doing `profile.lastSeen.getTime()` on the frontend would compile and then
+crash at runtime with "getTime is not a function".
 
----
+Either type them as `string` (what actually crosses the network), or split the backend-internal
+types from the wire types.
 
-## Smaller
+## 3. Location flow is still undecided
 
-- **Email uniqueness isn't checked on update.** `users.email` is `UNIQUE`, so updating to an
-  address that already exists throws a raw Postgres error that reaches the client as
-  `duplicate key value violates unique constraint "users_email_key"`. Should be a clean
-  `400 { error: "Email already in use" }`. Same for the format — the update path doesn't validate
-  the email at all.
-- **`validateForgotPasswordPayload` and `validateResetPasswordPayload` are dead code.** Both were
-  added to [auth.validators.ts](../backend/src/validators/auth.validators.ts) but nothing imports
-  them — `auth.controller.ts` still uses its own inline checks. Either wire them up or drop them.
-- **No unblock endpoint,** and no way to list who you've blocked. A user can block and never undo it.
-- **`shared/types.ts` still only covers auth.** `UserProfileData`, `BrowsingCandidate`,
-  `ConversationSummary`, `InteractionUserSummary`, `MessageRow` and `NotificationRow` are named in
-  ENDPOINTS.md but defined only inside backend modules. Promoting them to `shared/` would keep the
-  frontend and backend from drifting. Until then the frontend keeps its own copies.
-- **Search bypasses orientation matching entirely.** `searchBrowsingCandidates` passes
-  `isSearch = true`, which skips the two-way gender/preference clause. Defensible reading of IV.4,
-  but worth being a deliberate decision rather than a side effect — a straight woman currently gets
-  women in her search results.
-- **`getUserConversations` is N+1.** Two queries per match inside a `for` loop
-  ([chat.service.ts](../backend/src/modules/chat/chat.service.ts)). Also not sorted — conversations
-  come back in match order, not by most recent message.
+`locationName` can now be written and read — good. What is still missing is the actual flow:
+GPS with explicit consent, and a manual fallback when the user refuses (subject IV.2).
+
+**Open question, and it blocks the frontend profile setup page:** who turns coordinates into a
+place name? Either the backend reverse-geocodes on save, or the frontend sends `locationName` as a
+string it resolved itself. Say which and I'll build to it.
+
+## 4. Receiving a message creates no notification
+
+Subject IV.7 lists five events that must notify: like received, profile viewed, message received,
+like reciprocated, and connected user unliked. `createNotification` is called for the other four,
+never for messages — checked every call site.
+
+The live case is covered by the `chat_message` socket frame, and the header badge can be driven
+from `unreadCount`, so this is not urgent. But the notifications list will never show a message,
+which an evaluator reading the subject line by line will notice.
+
+## 5. Smaller
+
+- **`validateForgotPasswordPayload` and `validateResetPasswordPayload` are still dead code.** Both
+  are exported from [auth.validators.ts](../backend/src/validators/auth.validators.ts) and nothing
+  imports them — `auth.controller.ts` still uses its own inline checks. Wire them up or delete them.
+- **`getUserConversations` is still N+1**: two queries per match inside a `for` loop. Fine at
+  current scale, worth knowing.
 - **No pagination on browsing or search.** Every request loads all matching candidates with their
-  tag arrays and sorts in JS. Fine at 500 profiles, worth knowing.
+  tag arrays and sorts them in JS.
+- **`getUserConversations` has defensive fallbacks that can't trigger**:
+  `match.id ?? match.matchUserId ?? match.match_user_id`. The query only ever selects `u.id`, so the
+  other two branches are unreachable. Harmless, but it reads as though the shape is uncertain.
+- **`isSearch` parameter is now unused** in `getBrowsingCandidates` since orientation matching
+  applies to both modes. Safe to drop from the signature.
 - **WebSocket frame naming is inconsistent:** `chat_message` and `user_status` are snake_case,
-  `notification:received` is colon-style. Cosmetic — but if it changes, say so, because the
-  frontend switches on these strings.
+  `notification:received` is colon-style. Cosmetic — but tell me if it changes, the frontend
+  switches on these exact strings.
