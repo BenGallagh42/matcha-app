@@ -185,3 +185,54 @@ export async function updateProfile(
     client.release();
   }
 }
+
+export interface InteractionUserSummary {
+  userId: number;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  timestamp: Date;
+}
+
+export async function getProfileViews(userId: number): Promise<InteractionUserSummary[]> {
+  const result = await pool.query(
+    `SELECT u.id as user_id, u.username, u.first_name, u.last_name, v.created_at as timestamp,
+            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url
+     FROM views v
+     JOIN users u ON v.viewer_id = u.id
+     WHERE v.viewed_id = $1
+     ORDER BY v.created_at DESC`,
+    [userId]
+  );
+
+  return result.rows.map((row) => ({
+    userId: row.user_id,
+    username: row.username,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    avatarUrl: row.avatar_url,
+    timestamp: row.timestamp,
+  }));
+}
+
+export async function getProfileLikes(userId: number): Promise<InteractionUserSummary[]> {
+  const result = await pool.query(
+    `SELECT u.id as user_id, u.username, u.first_name, u.last_name, l.created_at as timestamp,
+            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url
+     FROM likes l
+     JOIN users u ON l.liker_id = u.id
+     WHERE l.liked_id = $1
+     ORDER BY l.created_at DESC`,
+    [userId]
+  );
+
+  return result.rows.map((row) => ({
+    userId: row.user_id,
+    username: row.username,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    avatarUrl: row.avatar_url,
+    timestamp: row.timestamp,
+  }));
+}
