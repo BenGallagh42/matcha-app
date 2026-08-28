@@ -11,10 +11,10 @@ Auth Header: `Authorization: Bearer <jwt>` (all endpoints except Auth module)
 | **Auth** | `POST` | `/api/auth/request-password-reset` | Send password reset link | `{ email }` | `200 { message }` | `400 { error: string }` |
 | **Auth** | `POST` | `/api/auth/confirm-password-reset` | Reset password using token | `{ token, newPassword }` | `200 { message }` | `400 { error: string }` |
 | **Profiles** | `GET` | `/api/profiles/me` | Fetch authenticated user's profile | *None* | `200 UserProfileData` | `401 { error: string }` |
-| **Profiles** | `PUT` | `/api/profiles/me` | Update profile info, credentials, or location | `{ firstName?, lastName?, email?, gender?, sexualPreference?, biography?, latitude?, longitude?, isCustomLocation?, tags?: string[] }` | `200 { message: string }` | `400 { error: string }` / `401 { error: string }` |
+| **Profiles** | `PUT` | `/api/profiles/me` | Update profile info, credentials, birthdate, or location | `{ firstName?, lastName?, email?, gender?, sexualPreference?, biography?, birthdate?, latitude?, longitude?, locationName?, isCustomLocation?, tags?: string[] }` | `200 { message: string, profile: UserProfileData }` | `400 { error: string }` / `401 { error: string }` |
 | **Profiles** | `GET` | `/api/profiles/me/views` | Get list of users who visited profile | *None* | `200 InteractionUserSummary[]` | `500 { error: string }` |
 | **Profiles** | `GET` | `/api/profiles/me/likes` | Get list of users who liked profile | *None* | `200 InteractionUserSummary[]` | `500 { error: string }` |
-| **Profiles** | `GET` | `/api/profiles/:userId` | Get target profile details & log visit | *None* | `200 UserProfileData` | `404 { error: "User not found" }` |
+| **Profiles** | `GET` | `/api/profiles/:userId` | Get target profile details & log visit | *None* | `200 UserProfileData` | `404 { error: "Profile not found" }` |
 | **Profiles** | `POST` | `/api/profiles/me/pictures` | Upload profile photo (max 5) | `multipart/form-data` (`picture`) | `201 { message, picture: { id, url, isProfilePicture } }` | `400 { error: string }` |
 | **Profiles** | `PUT` | `/api/profiles/me/pictures/:id/avatar` | Set designated primary avatar | *None* | `200 { message: string }` | `400 { error: string }` |
 | **Profiles** | `DELETE` | `/api/profiles/me/pictures/:id` | Remove picture by ID | *None* | `200 { message: string }` | `400 { error: string }` |
@@ -23,6 +23,8 @@ Auth Header: `Authorization: Bearer <jwt>` (all endpoints except Auth module)
 | **Interactions** | `POST` | `/api/interactions/like/:id` | Like target profile / detect mutual match | *None* | `200 { isMatch: boolean }` | `400 { error: string }` |
 | **Interactions** | `DELETE` | `/api/interactions/like/:id` | Remove like / break match | *None* | `200 { message: string }` | `400 { error: string }` |
 | **Interactions** | `POST` | `/api/interactions/block/:id` | Block user & clear mutual likes | *None* | `200 { message: string }` | `400 { error: string }` |
+| **Interactions** | `DELETE` | `/api/interactions/block/:id` | Unblock a previously blocked user | *None* | `200 { message: string }` | `400 { error: string }` |
+| **Interactions** | `GET` | `/api/interactions/blocks` | Fetch list of users blocked by current user | *None* | `200 InteractionUserSummary[]` | `500 { error: string }` |
 | **Interactions** | `POST` | `/api/interactions/report/:id` | Report user profile as fake | `{ reason?: string }` | `200 { id: number }` | `400 { error: string }` |
 | **Chat** | `GET` | `/api/chat/conversations` | List active matches, latest message & unread count | *None* | `200 ConversationSummary[]` | `500 { error: string }` |
 | **Chat** | `GET` | `/api/chat/history/:userId` | Fetch chat history & mark thread as read | *None* | `200 MessageRow[]` | `400 { error: "Chat restricted..." }` |
