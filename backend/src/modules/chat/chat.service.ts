@@ -88,30 +88,42 @@ export async function getUserConversations(userId: number): Promise<Conversation
   const conversations: ConversationSummary[] = [];
 
   for (const match of matchesRes.rows) {
+    const matchId = match.id ?? match.matchUserId ?? match.match_user_id;
+
     const msgRes = await pool.query(
       `SELECT content, created_at FROM messages
        WHERE (sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1)
        ORDER BY created_at DESC LIMIT 1`,
-      [userId, match.id]
+      [userId, matchId]
     );
 
     const unreadRes = await pool.query<{ count: string }>(
       `SELECT COUNT(*)::text as count FROM messages
        WHERE sender_id = $2 AND receiver_id = $1 AND is_read = FALSE`,
-      [userId, match.id]
+      [userId, matchId]
     );
 
+    const lastMsgRow = msgRes.rows[0];
+    const unreadRow = unreadRes.rows[0];
+
     conversations.push({
-      matchUserId: match.id,
-      matchUsername: match.username,
-      matchFirstName: match.first_name,
-      matchLastName: match.last_name,
-      avatarUrl: match.avatar_url,
-      lastMessage: msgRes.rows[0]?.content || null,
-      lastMessageCreatedAt: msgRes.rows[0]?.created_at || null,
-      unreadCount: parseInt(unreadRes.rows[0]?.count || '0', 10),
+      matchUserId: matchId,
+      matchUsername: match.username ?? match.matchUsername ?? match.match_username,
+      matchFirstName: match.first_name ?? match.firstName ?? match.match_first_name,
+      matchLastName: match.last_name ?? match.lastName ?? match.match_last_name,
+      avatarUrl: match.avatar_url ?? match.avatarUrl ?? null,
+      lastMessage: lastMsgRow?.content ?? lastMsgRow?.lastMessage ?? null,
+      lastMessageCreatedAt: lastMsgRow?.created_at ? new Date(lastMsgRow.created_at) : null,
+      unreadCount: parseInt(unreadRow?.count || '0', 10),
     });
   }
+
+  // Sort conversations by most recent message
+  conversations.sort((a, b) => {
+    const timeA = a.lastMessageCreatedAt ? a.lastMessageCreatedAt.getTime() : 0;
+    const timeB = b.lastMessageCreatedAt ? b.lastMessageCreatedAt.getTime() : 0;
+    return timeB - timeA;
+  });
 
   return conversations;
 }
