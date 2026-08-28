@@ -120,3 +120,23 @@ export async function handleDeletePicture(req: AuthenticatedRequest, res: Respon
     res.status(400).json({ error: getErrorMessage(err, 'Failed to delete picture') });
   }
 }
+
+export async function handleGetProfileViews(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.user!.userId;
+    const views = await profilesService.getProfileViews(userId);
+    res.json(views);
+  } catch (err: unknown) {
+    res.status(500).json({ error: 'Failed to fetch profile views' });
+  }
+}
+
+export async function handleGetProfileLikes(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const userId = req.user!.userId;
+    const likes = await profilesService.getProfileLikes(userId);
+    res.json(likes);
+  } catch (err: unknown) {
+    res.status(500).json({ error: 'Failed to fetch profile likes' });
+  }
+}
