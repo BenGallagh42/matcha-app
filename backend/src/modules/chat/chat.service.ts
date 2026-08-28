@@ -62,3 +62,56 @@ export async function updateUserOnlineStatus(userId: number, isOnline: boolean):
     [isOnline, userId]
   );
 }
+
+export interface ConversationSummary {
+  matchUserId: number;
+  matchUsername: string;
+  matchFirstName: string;
+  matchLastName: string;
+  avatarUrl: string | null;
+  lastMessage: string | null;
+  lastMessageCreatedAt: Date | null;
+  unreadCount: number;
+}
+
+export async function getUserConversations(userId: number): Promise<ConversationSummary[]> {
+  const matchesRes = await pool.query(
+    `SELECT u.id, u.username, u.first_name, u.last_name,
+            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url
+     FROM likes l1
+     JOIN likes l2 ON l1.liker_id = l2.liked_id AND l1.liked_id = l2.liker_id
+     JOIN users u ON u.id = CASE WHEN l1.liker_id = $1 THEN l1.liked_id ELSE l1.liker_id END
+     WHERE l1.liker_id = $1`,
+    [userId]
+  );
+
+  const conversations: ConversationSummary[] = [];
+
+  for (const match of matchesRes.rows) {
+    const msgRes = await pool.query(
+      `SELECT content, created_at FROM messages
+       WHERE (sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1)
+       ORDER BY created_at DESC LIMIT 1`,
+      [userId, match.id]
+    );
+
+    const unreadRes = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text as count FROM messages
+       WHERE sender_id = $2 AND receiver_id = $1 AND is_read = FALSE`,
+      [userId, match.id]
+    );
+
+    conversations.push({
+      matchUserId: match.id,
+      matchUsername: match.username,
+      matchFirstName: match.first_name,
+      matchLastName: match.last_name,
+      avatarUrl: match.avatar_url,
+      lastMessage: msgRes.rows[0]?.content || null,
+      lastMessageCreatedAt: msgRes.rows[0]?.created_at || null,
+      unreadCount: parseInt(unreadRes.rows[0]?.count || '0', 10),
+    });
+  }
+
+  return conversations;
+}
