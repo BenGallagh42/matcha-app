@@ -34,9 +34,10 @@ export function getProfileById(userId: number, signal?: AbortSignal): Promise<Pr
 /**
  * Partial update — omitted fields keep their current value.
  *
- * Careful with `email`: the backend currently marks the account unverified without
- * issuing a new verification token, which locks the user out permanently. Do not
- * expose the email field in the UI until that is fixed (docs/todo_backend.md).
+ * Two behaviours to surface in the UI:
+ *  - changing `email` marks the account unverified and sends a new verification
+ *    link, so the user is locked out until they click it. Warn them first.
+ *  - `birthdate` is rejected with 400 if it makes the user under 18.
  */
 export function updateMyProfile(payload: UpdateProfilePayload): Promise<UpdateProfileResponse> {
   return api.put<UpdateProfileResponse>('/api/profiles/me', payload);

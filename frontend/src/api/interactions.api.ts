@@ -6,7 +6,12 @@
  */
 
 import { api } from './client';
-import type { LikeResponse, MessageResponse, ReportResponse } from '@/types/ui.types';
+import type {
+  InteractionUserSummary,
+  LikeResponse,
+  MessageResponse,
+  ReportResponse,
+} from '@/types/ui.types';
 
 /**
  * Likes a profile. `isMatch` is true when they had already liked us, which means
@@ -29,11 +34,21 @@ export function unlikeUser(userId: number): Promise<MessageResponse> {
  * Blocks a user: hides them from browsing and deletes the likes in both
  * directions, so any existing match is destroyed.
  *
- * There is no unblock endpoint yet (docs/todo_backend.md), so treat this as
- * irreversible in the UI and confirm before calling it.
+ * Unblocking restores visibility but NOT the deleted likes — the match is gone
+ * for good. Worth confirming with the user before blocking a connection.
  */
 export function blockUser(userId: number): Promise<MessageResponse> {
   return api.post<MessageResponse>(`/api/interactions/block/${userId}`);
+}
+
+/** Lifts a block. Note this does not restore likes that blocking destroyed. */
+export function unblockUser(userId: number): Promise<MessageResponse> {
+  return api.delete<MessageResponse>(`/api/interactions/block/${userId}`);
+}
+
+/** Everyone the current user has blocked, for a "manage blocked users" screen. */
+export function getBlockedUsers(signal?: AbortSignal): Promise<InteractionUserSummary[]> {
+  return api.get<InteractionUserSummary[]>('/api/interactions/blocks', undefined, signal);
 }
 
 /** Reports a fake account. Reason is optional; the backend defaults it. */

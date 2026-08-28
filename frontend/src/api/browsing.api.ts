@@ -84,10 +84,10 @@ export function getCandidates(
 }
 
 /**
- * Advanced search. Same filters plus `tags`.
+ * Advanced search. Same filters as the suggestions list, plus `tags`.
  *
- * Note this endpoint deliberately skips orientation matching server-side, so
- * results can include profiles the suggestions list would never show.
+ * Applies the same two-way orientation matching, so results are a filtered subset
+ * of what /candidates would return rather than a wider net.
  */
 export function searchCandidates(
   filters: BrowsingFilters = {},

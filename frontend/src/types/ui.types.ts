@@ -85,8 +85,10 @@ export interface Picture {
  * Returned by GET /api/profiles/me and GET /api/profiles/:userId.
  * Already camelCase and number-parsed by the backend, so wire == app here.
  *
- * Note: there is no age or birthdate field. The backend has a `birthdate` column
- * but never exposes it on this payload — tracked in docs/todo_backend.md.
+ * One deliberate difference from the backend's own `shared/types.ts`: it declares
+ * `lastSeen` as `Date`, but JSON.stringify turns a Date into an ISO string, so
+ * what actually arrives is a string. Typing it as Date would compile fine and then
+ * crash on `.getTime()`. Tracked in docs/todo_backend.md.
  */
 export interface Profile {
   userId: number;
@@ -97,9 +99,15 @@ export interface Profile {
   gender: Gender | null;
   sexualPreference: SexualPreference | null;
   biography: string | null;
+  /** YYYY-MM-DD, or null when the user hasn't set it yet. */
+  birthdate: string | null;
+  /** Computed server-side from birthdate. Null when birthdate is unset. */
+  age: number | null;
   fameRating: number;
   latitude: number | null;
   longitude: number | null;
+  /** Human-readable place name, e.g. "Bangkok, Thailand". */
+  locationName: string | null;
   isCustomLocation: boolean;
   isOnline: boolean;
   /** ISO 8601, or null if never set. */
@@ -115,13 +123,16 @@ export interface Profile {
 export interface UpdateProfilePayload {
   firstName?: string;
   lastName?: string;
-  /** Changing this currently locks the account — see docs/todo_backend.md. */
+  /** Changing this sends a new verification email and logs the user out until they confirm. */
   email?: string;
   gender?: Gender;
   sexualPreference?: SexualPreference;
   biography?: string;
+  /** YYYY-MM-DD. Rejected with 400 if it makes the user under 18. */
+  birthdate?: string;
   latitude?: number;
   longitude?: number;
+  locationName?: string;
   isCustomLocation?: boolean;
   tags?: string[];
 }
@@ -166,8 +177,8 @@ export interface WireBrowsingCandidate {
   latitude: string | number;
   longitude: string | number;
   birthdate: string | null;
-  /** Cast to ::int server-side, so a real number. Defaults to 25 when birthdate is null. */
-  age: number;
+  /** Cast to ::int server-side. Null when the user has no birthdate set. */
+  age: number | null;
   avatar_url: string | null;
   tags: string[];
   common_tags_count: number;
@@ -189,7 +200,8 @@ export interface BrowsingCandidate {
   latitude: number;
   longitude: number;
   birthdate: string | null;
-  age: number;
+  /** Null when the user has no birthdate set — display a fallback, don't assume a number. */
+  age: number | null;
   avatarUrl: string | null;
   tags: string[];
   commonTagsCount: number;
