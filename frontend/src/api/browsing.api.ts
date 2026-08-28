@@ -1,0 +1,99 @@
+/**
+ * Suggestions and advanced search.
+ *
+ * Both endpoints return snake_case rows with unparsed NUMERIC columns, so
+ * everything goes through toCandidate() before the app sees it.
+ */
+
+import { api } from './client';
+import type { QueryValue } from './client';
+import type {
+  BrowsingCandidate,
+  BrowsingFilters,
+  Gender,
+  SexualPreference,
+  WireBrowsingCandidate,
+} from '@/types/ui.types';
+
+/** NUMERIC columns arrive as strings like "45.00" from /browsing, as numbers elsewhere. */
+function toNumber(value: string | number): number {
+  return typeof value === 'number' ? value : Number(value);
+}
+
+/** The backend stores these as free text, so narrow defensively rather than casting. */
+function toGender(value: string): Gender | null {
+  return value === 'male' || value === 'female' || value === 'other' ? value : null;
+}
+
+function toSexualPreference(value: string): SexualPreference | null {
+  return value === 'male' || value === 'female' || value === 'bisexual' ? value : null;
+}
+
+function toCandidate(row: WireBrowsingCandidate): BrowsingCandidate {
+  return {
+    id: row.id,
+    username: row.username,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    isOnline: row.is_online,
+    gender: toGender(row.gender),
+    sexualPreference: toSexualPreference(row.sexual_preference),
+    biography: row.biography,
+    fameRating: toNumber(row.fame_rating),
+    latitude: toNumber(row.latitude),
+    longitude: toNumber(row.longitude),
+    birthdate: row.birthdate,
+    age: row.age,
+    avatarUrl: row.avatar_url,
+    tags: row.tags ?? [],
+    commonTagsCount: row.common_tags_count,
+    distance: row.distance,
+  };
+}
+
+/** Filters map 1:1 onto query params; the client drops undefined and empty values. */
+function toQuery(filters: BrowsingFilters): Record<string, QueryValue> {
+  return {
+    minAge: filters.minAge,
+    maxAge: filters.maxAge,
+    minFame: filters.minFame,
+    maxFame: filters.maxFame,
+    maxDistance: filters.maxDistance,
+    tags: filters.tags,
+    sortBy: filters.sortBy,
+    order: filters.order,
+  };
+}
+
+/**
+ * Suggested profiles, filtered by two-way orientation matching.
+ *
+ * Throws 400 "Profile incomplete..." until the user has a gender, orientation,
+ * biography, coordinates and an avatar. Route that to the profile setup page
+ * rather than showing it as an error.
+ *
+ * Ignores the `tags` filter — that one is search-only.
+ */
+export function getCandidates(
+  filters: BrowsingFilters = {},
+  signal?: AbortSignal
+): Promise<BrowsingCandidate[]> {
+  return api
+    .get<WireBrowsingCandidate[]>('/api/browsing/candidates', toQuery(filters), signal)
+    .then((rows) => rows.map(toCandidate));
+}
+
+/**
+ * Advanced search. Same filters plus `tags`.
+ *
+ * Note this endpoint deliberately skips orientation matching server-side, so
+ * results can include profiles the suggestions list would never show.
+ */
+export function searchCandidates(
+  filters: BrowsingFilters = {},
+  signal?: AbortSignal
+): Promise<BrowsingCandidate[]> {
+  return api
+    .get<WireBrowsingCandidate[]>('/api/browsing/search', toQuery(filters), signal)
+    .then((rows) => rows.map(toCandidate));
+}
