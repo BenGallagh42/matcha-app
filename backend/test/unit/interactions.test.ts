@@ -21,7 +21,23 @@ describe('Interactions & Moderation System', () => {
     };
 
     vi.mocked(pool.connect).mockResolvedValue(mockClient as any);
-    vi.mocked(pool.query).mockResolvedValue({ rows: [{ id: 1, count: '0' }], rowCount: 1 } as any);
+
+    // Default mock implementation handles different query patterns cleanly
+    vi.mocked(pool.query).mockImplementation(async (queryParam: any) => {
+      const sql = JSON.stringify(queryParam).toLowerCase();
+
+      if (sql.includes('blocks')) {
+        return { rows: [], rowCount: 0 } as any; // No active blocks
+      }
+      if (sql.includes('pictures')) {
+        return { rows: [{ id: 10, is_profile_picture: true }], rowCount: 1 } as any;
+      }
+      if (sql.includes('count')) {
+        return { rows: [{ count: '0' }], rowCount: 1 } as any; // Fame rating query response
+      }
+
+      return { rows: [{ id: 1, count: '0' }], rowCount: 1 } as any;
+    });
   });
 
   describe('likeUser', () => {
@@ -30,7 +46,6 @@ describe('Interactions & Moderation System', () => {
     });
 
     it('should insert a like record successfully', async () => {
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: 10 }] } as any);
       mockClient.query
         .mockResolvedValueOnce({})
         .mockResolvedValueOnce({ rowCount: 1 })
@@ -42,7 +57,6 @@ describe('Interactions & Moderation System', () => {
     });
 
     it('should detect a mutual match when reciprocal like exists', async () => {
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: 10 }] } as any);
       mockClient.query
         .mockResolvedValueOnce({})
         .mockResolvedValueOnce({ rowCount: 1 })
@@ -56,14 +70,12 @@ describe('Interactions & Moderation System', () => {
 
   describe('unlikeProfile', () => {
     it('should remove the like entry from database', async () => {
-      vi.mocked(pool.query).mockResolvedValue({ rows: [{ id: 1, count: '0' }], rowCount: 1 } as any);
       await expect(unlikeProfile(1, 2)).resolves.not.toThrow();
     });
   });
 
   describe('blockUser', () => {
     it('should insert a block entry successfully', async () => {
-      vi.mocked(pool.query).mockResolvedValueOnce({ rowCount: 1 } as any);
       await expect(blockUser(1, 2)).resolves.not.toThrow();
     });
 
@@ -74,10 +86,13 @@ describe('Interactions & Moderation System', () => {
 
   describe('reportUser', () => {
     it('should insert a report entry successfully', async () => {
-      vi.mocked(pool.query).mockResolvedValue({
-        rows: [{ id: 1 }],
-        rowCount: 1,
-      } as any);
+      vi.mocked(pool.query).mockImplementation(async (queryParam: any) => {
+        const sql = JSON.stringify(queryParam).toLowerCase();
+        if (sql.includes('reports')) {
+          return { rows: [{ id: 1 }], rowCount: 1 } as any;
+        }
+        return { rows: [{ id: 1, count: '0' }], rowCount: 1 } as any;
+      });
 
       await expect(reportUser(1, 2, 'Spam profile')).resolves.not.toThrow();
     });
@@ -89,7 +104,6 @@ describe('Interactions & Moderation System', () => {
 
   describe('logProfileView', () => {
     it('should log profile visit when viewing another user', async () => {
-      vi.mocked(pool.query).mockResolvedValue({ rows: [{ id: 1, count: '0' }], rowCount: 1 } as any);
       await expect(logProfileView(1, 2)).resolves.not.toThrow();
     });
 
