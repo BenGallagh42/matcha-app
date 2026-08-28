@@ -1,11 +1,10 @@
 import { Router } from 'express';
+import { handleGetMatchCandidates, handleSearchCandidates } from './browsing.controller';
 import { requireAuth } from '../../middleware/auth.middleware';
-import { handleGetMatchCandidates } from './browsing.controller';
 
 const router = Router();
 
-router.use(requireAuth);
-
-router.get('/match', handleGetMatchCandidates);
+router.get('/candidates', requireAuth, handleGetMatchCandidates);
+router.get('/search', requireAuth, handleSearchCandidates);
 
 export default router;
