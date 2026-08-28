@@ -2,6 +2,15 @@ import pool from '../../config/db';
 import { createNotification } from '../notifications/notifications.service';
 import { recalculateUserFameRating } from '../../utils/fameRating.util';
 
+export interface InteractionUserSummary {
+  userId: number;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  timestamp: Date;
+}
+
 export async function likeUser(likerId: number, likedId: number): Promise<{ isMatch: boolean }> {
   if (likerId === likedId) {
     throw new Error('You cannot like your own profile');
@@ -136,4 +145,36 @@ export async function blockUser(blockerId: number, blockedId: number): Promise<v
   } finally {
     client.release();
   }
+}
+
+export async function unblockUser(blockerId: number, blockedId: number): Promise<void> {
+  if (blockerId === blockedId) {
+    throw new Error('You cannot unblock yourself');
+  }
+
+  await pool.query(
+    `DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`,
+    [blockerId, blockedId]
+  );
+}
+
+export async function getBlockedUsers(userId: number): Promise<InteractionUserSummary[]> {
+  const result = await pool.query(
+    `SELECT u.id as user_id, u.username, u.first_name, u.last_name, b.created_at as timestamp,
+            (SELECT url FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE LIMIT 1) as avatar_url
+     FROM blocks b
+     JOIN users u ON b.blocked_id = u.id
+     WHERE b.blocker_id = $1
+     ORDER BY b.created_at DESC`,
+    [userId]
+  );
+
+  return result.rows.map((row) => ({
+    userId: row.user_id,
+    username: row.username,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    avatarUrl: row.avatar_url,
+    timestamp: row.timestamp,
+  }));
 }
