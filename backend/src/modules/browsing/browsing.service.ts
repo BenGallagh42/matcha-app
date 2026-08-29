@@ -10,6 +10,25 @@ export interface CandidateRow {
   gender: string;
   sexual_preference: string;
   biography: string;
+  fame_rating: number | string;
+  latitude: number | string;
+  longitude: number | string;
+  birthdate: string | null;
+  age: number | null;
+  avatar_url: string | null;
+  tags: string[];
+  common_tags_count: number;
+}
+
+export interface BrowsingCandidate {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  is_online: boolean;
+  gender: string;
+  sexual_preference: string;
+  biography: string;
   fame_rating: number;
   latitude: number;
   longitude: number;
@@ -18,9 +37,6 @@ export interface CandidateRow {
   avatar_url: string | null;
   tags: string[];
   common_tags_count: number;
-}
-
-export interface BrowsingCandidate extends CandidateRow {
   distance: number;
 }
 
@@ -39,9 +55,9 @@ interface UserProfileCheckRow {
   gender: string | null;
   sexual_preference: string | null;
   biography: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  fame_rating: number;
+  latitude: number | string | null;
+  longitude: number | string | null;
+  fame_rating: number | string;
   avatar_count: string;
 }
 
@@ -78,8 +94,7 @@ export async function isProfileComplete(userId: number): Promise<boolean> {
 
 export async function getBrowsingCandidates(
   userId: number,
-  filters: BrowsingFilters = {},
-  isSearch: boolean = false
+  filters: BrowsingFilters = {}
 ): Promise<BrowsingCandidate[]> {
   const complete = await isProfileComplete(userId);
   if (!complete) {
@@ -89,9 +104,9 @@ export async function getBrowsingCandidates(
   const userRes = await pool.query<{
     gender: string;
     sexual_preference: string;
-    latitude: number;
-    longitude: number;
-    fame_rating: number;
+    latitude: number | string;
+    longitude: number | string;
+    fame_rating: number | string;
   }>(
     `SELECT p.gender, p.sexual_preference, p.latitude, p.longitude, p.fame_rating
      FROM profiles p WHERE p.user_id = $1`,
@@ -102,7 +117,13 @@ export async function getBrowsingCandidates(
     throw new Error('Profile not found');
   }
 
-  const currentUser = userRes.rows[0];
+  const currentUserRow = userRes.rows[0];
+  const currentUser = {
+    ...currentUserRow,
+    latitude: parseFloat(String(currentUserRow.latitude)),
+    longitude: parseFloat(String(currentUserRow.longitude)),
+    fame_rating: parseFloat(String(currentUserRow.fame_rating))
+  };
 
   let query = `
     SELECT u.id, u.username, u.first_name, u.last_name, p.is_online,
@@ -131,7 +152,7 @@ export async function getBrowsingCandidates(
 
   const params: (string | number | string[])[] = [userId];
 
-  // Apply Two-Way Orientation Matching (Applied both for suggestion and search modes)
+  // Apply Two-Way Orientation Matching
   query += `
     AND (
       CASE
@@ -197,13 +218,24 @@ export async function getBrowsingCandidates(
 
   let candidates = candidateRes.rows
     .map((candidate: CandidateRow): BrowsingCandidate => {
+      const parsedLat = parseFloat(String(candidate.latitude));
+      const parsedLng = parseFloat(String(candidate.longitude));
+      const parsedFame = parseFloat(String(candidate.fame_rating));
+
       const distance = calculateDistanceKm(
         currentUser.latitude,
         currentUser.longitude,
-        candidate.latitude,
-        candidate.longitude
+        parsedLat,
+        parsedLng
       );
-      return { ...candidate, distance };
+
+      return {
+        ...candidate,
+        latitude: parsedLat,
+        longitude: parsedLng,
+        fame_rating: parsedFame,
+        distance
+      };
     })
     .filter((candidate: BrowsingCandidate) => candidate.distance <= maxDistance);
 
@@ -232,5 +264,5 @@ export async function searchBrowsingCandidates(
   userId: number,
   filters: BrowsingFilters = {}
 ): Promise<BrowsingCandidate[]> {
-  return getBrowsingCandidates(userId, filters, true);
+  return getBrowsingCandidates(userId, filters);
 }
