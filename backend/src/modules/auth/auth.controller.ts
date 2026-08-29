@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { validateRegisterPayload, validateLoginPayload } from '../../validators/auth.validators';
+import { validateRegisterPayload, validateLoginPayload, validateForgotPasswordPayload, validateResetPasswordPayload } from '../../validators/auth.validators';
 import * as authService from './auth.service';
 
 function getErrorMessage(err: unknown, defaultMessage: string): string {
@@ -59,11 +59,13 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
 
 export async function handleRequestPasswordReset(req: Request, res: Response): Promise<void> {
   try {
-    const { email } = req.body;
-    if (!email) {
-      res.status(400).json({ error: 'Email is required' });
+    const validation = validateForgotPasswordPayload(req.body);
+    if (!validation.isValid) {
+      res.status(400).json({ errors: validation.errors });
       return;
     }
+
+    const { email } = req.body;
     await authService.requestPasswordReset(email);
     res.json({ message: 'If an account exists with that email, a reset link has been sent.' });
   } catch (err: unknown) {
@@ -73,11 +75,13 @@ export async function handleRequestPasswordReset(req: Request, res: Response): P
 
 export async function handleConfirmPasswordReset(req: Request, res: Response): Promise<void> {
   try {
-    const { token, newPassword } = req.body;
-    if (!token || !newPassword) {
-      res.status(400).json({ error: 'Token and new password are required' });
+    const validation = validateResetPasswordPayload(req.body);
+    if (!validation.isValid) {
+      res.status(400).json({ errors: validation.errors });
       return;
     }
+
+    const { token, newPassword } = req.body;
     await authService.confirmPasswordReset(token, newPassword);
     res.json({ message: 'Password reset successfully. You can now log in.' });
   } catch (err: unknown) {

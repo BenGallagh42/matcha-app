@@ -52,7 +52,9 @@ export async function registerUser(data: RegisterUserData): Promise<{ id: number
 
     await client.query('COMMIT');
 
-    await sendVerificationEmail(user.email, verificationToken);
+    sendVerificationEmail(user.email, verificationToken).catch((err) => {
+      console.error('Failed to send verification email during registration:', err);
+    });
 
     return user;
   } catch (err: unknown) {
