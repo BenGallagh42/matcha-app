@@ -4,7 +4,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "outDir": "dist",
-    "rootDir": "src",
+    "rootDir": "..",
     "paths": {
       "@matcha/shared": ["../shared/types.ts"]
     },
@@ -13,6 +13,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*"],
+  "include": [
+    "src/**/*",
+    "../shared/**/*"
+  ],
   "exclude": ["node_modules", "dist", "test/**/*"]
 }
