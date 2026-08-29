@@ -29,7 +29,7 @@ async function seed() {
       const gender = faker.helpers.arrayElement(['female', 'male'] as const);
       const firstName = faker.person.firstName(gender);
       const lastName = faker.person.lastName();
-      const username = `${faker.internet.userName({ firstName, lastName }).toLowerCase()}_${i}`;
+      const username = `${faker.internet.username({ firstName, lastName }).toLowerCase()}_${i}`;
       const email = `seed_user_${i}@example.com`;
 
       const userRes = await client.query<{ id: number }>(
