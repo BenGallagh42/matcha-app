@@ -14,27 +14,20 @@ describe('Chat Conversations & Inbox', () => {
   });
 
   it('should return active mutual match conversations with last message and unread count', async () => {
-    // 1. Mutual matches query
+    // Single consolidated query returning row with LATERAL JOIN results
     vi.mocked(pool.query).mockResolvedValueOnce({
       rows: [
         {
-          id: 2,
-          username: 'bob',
-          first_name: 'Bob',
-          last_name: 'Smith',
-          avatar_url: 'http://example.com/bob.jpg',
+          matchUserId: 2,
+          matchUsername: 'bob',
+          matchFirstName: 'Bob',
+          matchLastName: 'Smith',
+          avatarUrl: 'http://example.com/bob.jpg',
+          lastMessage: 'Hey there!',
+          lastMessageCreatedAt: '2026-08-29T10:00:00.000Z',
+          unreadCount: 3,
         },
       ],
-    } as any);
-
-    // 2. Last message query
-    vi.mocked(pool.query).mockResolvedValueOnce({
-      rows: [{ content: 'Hey there!', created_at: new Date() }],
-    } as any);
-
-    // 3. Unread count query
-    vi.mocked(pool.query).mockResolvedValueOnce({
-      rows: [{ count: '3' }],
     } as any);
 
     const conversations = await getUserConversations(1);
