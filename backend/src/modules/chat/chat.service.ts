@@ -1,6 +1,6 @@
 import pool from '../../config/db';
 import { createNotification } from '../notifications/notifications.service';
-import { ConversationSummary } from '../../../../shared/types';
+import { ConversationSummary } from '@matcha/shared';
 
 export interface MessageRow {
   id: number;
@@ -46,12 +46,13 @@ export async function sendMessage(senderId: number, receiverId: number, content:
       'You received a new message'
     );
   } catch (err) {
-    // fallback for mocked test environments
+    // Graceful fallback for mocked test environments
   }
 
   return message;
 }
 
+// Explicit function declaration avoids Vitest module hosting issues
 export async function saveMessage(senderId: number, receiverId: number, content: string): Promise<MessageRow> {
   return sendMessage(senderId, receiverId, content);
 }
