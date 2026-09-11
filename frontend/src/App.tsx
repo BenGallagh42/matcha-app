@@ -15,6 +15,10 @@ import { AppShell } from '@/components/AppShell';
 import { AnonymousOnlyRoute, ProtectedRoute } from '@/components/ProtectedRoute';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import LoginPage from '@/pages/LoginPage';
+import RegisterPage from '@/pages/RegisterPage';
+import VerifyEmailPage from '@/pages/VerifyEmailPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import PlaceholderPage from '@/pages/PlaceholderPage';
 
@@ -56,45 +60,13 @@ export default function App() {
               {/* Signed out only. A logged-in user landing here is sent to Browse. */}
               <Route element={<AnonymousOnlyRoute />}>
                 <Route path="/login" element={<LoginPage />} />
-                <Route
-                  path="/register"
-                  element={
-                    <PlaceholderPage
-                      title="Create your account"
-                      summary="Email, username, name and a password strong enough to pass the backend's dictionary check."
-                    />
-                  }
-                />
-                <Route
-                  path="/forgot-password"
-                  element={
-                    <PlaceholderPage
-                      title="Reset your password"
-                      summary="Enter your email and we send a reset link that stays valid for one hour."
-                    />
-                  }
-                />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               </Route>
 
               {/* Reached from an emailed link, so they must work signed in or out. */}
-              <Route
-                path="/verify-email"
-                element={
-                  <PlaceholderPage
-                    title="Verify your email"
-                    summary="Confirms the address from the link we sent you, then lets you sign in."
-                  />
-                }
-              />
-              <Route
-                path="/reset-password"
-                element={
-                  <PlaceholderPage
-                    title="Choose a new password"
-                    summary="Sets a new password using the token from your reset email."
-                  />
-                }
-              />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               {/* Signed in, but the profile is allowed to be incomplete here —
                   otherwise the setup page would redirect to itself forever. */}
