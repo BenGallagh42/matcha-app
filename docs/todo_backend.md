@@ -1,90 +1,67 @@
 # Backend TODO — owner: Tony
 
-Last reviewed against `backend-v2` @ `fb69314`. On that branch `tsc` is clean and all 69 tests pass
-across 17 files.
+Last reviewed against `backend-v2` @ `5cf5fae`.
 
-**Cleared in this round** — removed from this file: the email-change lockout (a new verification
-token is now issued and the email sent), email format + uniqueness validation, `birthdate` write
-path with an 18+ check, `age` / `birthdate` / `locationName` on the profile payload, the
-`COALESCE(..., 25)` fake age, orientation matching now applied to search as well, conversations
-sorted by most recent message, unblock + blocked-users endpoints, and `shared/types.ts` populated.
+**Cleared since the last version** — all verified on that branch and removed from this file:
+`/browsing` now parses its NUMERIC columns, `shared/types.ts` no longer types wire fields as `Date`,
+receiving a message now creates a notification and pushes it over the socket, the forgot/reset
+password validators are wired into the controller, the N+1 loop in `getUserConversations` is gone,
+and the unused `isSearch` parameter has been removed.
 
-What follows is only what is still open.
+Two items left.
 
 ---
 
-## 1. `/browsing` returns numbers as strings — and `shared/types.ts` now says otherwise
+## 1. A failed reset email returns 500, which reveals whether an account exists
 
-`fame_rating`, `latitude` and `longitude` are `NUMERIC` columns. The `pg` driver returns `NUMERIC`
-as a **JavaScript string** (`"45.00"`), not a number — deliberately, to avoid float precision loss.
+[auth.service.ts:131](../backend/src/modules/auth/auth.service.ts) awaits `sendPasswordResetEmail`
+without guarding it, so an SMTP failure propagates and the controller answers
+`500 { error: "Failed to process request" }`.
 
-[profiles.service.ts](../backend/src/modules/profiles/profiles.service.ts) handles this correctly
-with `parseFloat`. [browsing.service.ts](../backend/src/modules/browsing/browsing.service.ts) does
-not — candidate rows are spread straight into the response at
-`return { ...candidate, distance }`, so the same three columns go out as strings.
+That breaks the anti-enumeration design of the endpoint. `requestPasswordReset` returns early with
+a `200` when the email is unknown, and only reaches the mail call when the account **does** exist:
 
-The result is that one API contradicts the other for the same data:
+| Email submitted | Response |
+| --- | --- |
+| not registered | `200` |
+| registered, mail send fails | `500` |
 
-```
-GET /api/profiles/me          →  fameRating: 45          (number)
-GET /api/browsing/candidates  →  fame_rating: "45.00"    (string)
-```
+The response body is already identical in both cases, which is the right instinct — the status code
+undoes it. An attacker does not use the UI; they read the status code, and learn whether a given
+person has an account on a dating site. Nothing the frontend does can mask that.
 
-This got worse this round: `shared/types.ts` now declares `BrowsingCandidate.fame_rating: number`.
-TypeScript does not verify what the database driver actually returns — it simply believes the
-annotation. So the shared contract now **documents the wrong type**, and any code trusting it will
-do `"45.00" + 5` and get `"45.005"` instead of `50`. Sorting only works today because `-` coerces
-strings to numbers; `+` would not.
+**Registration already handles this correctly.** `registerUser` catches the failure, logs
+`Failed to send verification email during registration`, and still returns 201. The reset path just
+needs the same treatment: catch, log, return the neutral 200 either way.
 
-Fix: `parseFloat` those three fields in `browsing.service.ts` the same way `profiles.service.ts`
-does, so the value matches the declared type.
+Scope, honestly: this only leaks while SMTP is misconfigured. With working credentials the send
+succeeds and both cases return 200. But a fresh clone is misconfigured by default, since
+`.env.example` ships placeholder SMTP credentials — so password reset is broken out of the box for
+anyone setting the project up, which is how I found it.
 
-The frontend normalises defensively either way, so nothing breaks whichever order this lands in.
+## 2. No pagination on browsing or search — low priority, but it has to be server-side
 
-## 2. `shared/types.ts` uses `Date` where the wire carries a string
+The candidate query has no `LIMIT`/`OFFSET`. Every request reads all matching rows with their tag
+arrays, computes a distance for each in JS, sorts the whole set, and sends the lot.
 
-`UserProfileData.lastSeen`, `InteractionUserSummary.timestamp` and
-`ConversationSummary.lastMessageCreatedAt` are typed `Date`. That is accurate inside the backend,
-but these types are shared with the frontend, and `JSON.stringify` turns a `Date` into an ISO
-**string**. Anything doing `profile.lastSeen.getTime()` on the frontend would compile and then
-crash at runtime with "getTime is not a function".
+**Why this cannot be solved on the frontend.** Slicing the array in the browser would show the user
+twenty profiles, but by then the database has already read every row, the server has already
+computed every distance and sorted everything, and the whole payload has already crossed the
+network. The frontend can only make the *display* smaller; only the query can make the *work*
+smaller.
 
-Either type them as `string` (what actually crosses the network), or split the backend-internal
-types from the wire types.
+It is also locked to the sort. Ordering by distance or common tags requires the full set in hand
+first, so paginating client-side would mean fetching everything anyway. Sorting and paging have to
+live in the same place, and the sorting is already here.
 
-## 3. Location flow is still undecided
+Priority is genuinely low: at 500 seeded profiles this is not measurable, and the defence will not
+exercise it. Worth doing if the candidate query grows filters that widen the result set, or if you
+are touching that function anyway.
 
-`locationName` can now be written and read — good. What is still missing is the actual flow:
-GPS with explicit consent, and a manual fallback when the user refuses (subject IV.2).
+---
 
-**Open question, and it blocks the frontend profile setup page:** who turns coordinates into a
-place name? Either the backend reverse-geocodes on save, or the frontend sends `locationName` as a
-string it resolved itself. Say which and I'll build to it.
+## Not on this list, on purpose
 
-## 4. Receiving a message creates no notification
-
-Subject IV.7 lists five events that must notify: like received, profile viewed, message received,
-like reciprocated, and connected user unliked. `createNotification` is called for the other four,
-never for messages — checked every call site.
-
-The live case is covered by the `chat_message` socket frame, and the header badge can be driven
-from `unreadCount`, so this is not urgent. But the notifications list will never show a message,
-which an evaluator reading the subject line by line will notice.
-
-## 5. Smaller
-
-- **`validateForgotPasswordPayload` and `validateResetPasswordPayload` are still dead code.** Both
-  are exported from [auth.validators.ts](../backend/src/validators/auth.validators.ts) and nothing
-  imports them — `auth.controller.ts` still uses its own inline checks. Wire them up or delete them.
-- **`getUserConversations` is still N+1**: two queries per match inside a `for` loop. Fine at
-  current scale, worth knowing.
-- **No pagination on browsing or search.** Every request loads all matching candidates with their
-  tag arrays and sorts them in JS.
-- **`getUserConversations` has defensive fallbacks that can't trigger**:
-  `match.id ?? match.matchUserId ?? match.match_user_id`. The query only ever selects `u.id`, so the
-  other two branches are unreachable. Harmless, but it reads as though the shape is uncertain.
-- **`isSearch` parameter is now unused** in `getBrowsingCandidates` since orientation matching
-  applies to both modes. Safe to drop from the signature.
-- **WebSocket frame naming is inconsistent:** `chat_message` and `user_status` are snake_case,
-  `notification:received` is colon-style. Cosmetic — but tell me if it changes, the frontend
-  switches on these exact strings.
+**Location handling** is frontend work, not backend. The browser already has the GPS fix, and
+turning coordinates into a place name needs no server involvement — the backend keeps storing
+whatever `latitude`, `longitude` and `locationName` it is given. Nothing needed from you.
