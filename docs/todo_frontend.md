@@ -1,88 +1,114 @@
 # Frontend TODO — owner: Ben
 
-Status: nothing built yet. [App.tsx](../frontend/src/App.tsx) is an 8-line placeholder and every file
-in `frontend/src/api/`, `frontend/src/context/` and `frontend/src/types/` is empty (0 bytes).
+Progress log so Tony can see where the frontend is without reading the diff.
 
-Decision: **the frontend adapts to the backend as it exists.** No backend changes requested for the
-sake of frontend convenience — where the backend is missing a feature it's tracked in
-[todo_backend.md](todo_backend.md) and the matching page here is blocked until Tony lands it.
+**Done:** build tooling, the typed API layer over every endpoint, auth session handling, the live
+socket, routing with guards, the app shell, and all five signed-out pages.
+**Next:** the profile flow, then browse, then chat.
 
-Stack: React 18 + TypeScript + Vite + react-router-dom 6, native browser `WebSocket`.
+Stack: React 18 + TypeScript + Vite + Tailwind v4 + react-router-dom 6, native browser `WebSocket`,
+`@phosphor-icons/react`.
+
+Decision that has held throughout: **the frontend adapts to the backend as it exists.** Where
+something genuinely has to change server-side it goes in [todo_backend.md](todo_backend.md), and
+that file is currently down to two items.
 
 ---
 
-## 0. Foundation (do first — nothing else works without it)
+## 0. Foundation — done
 
-- [ ] **Remove `socket.io-client` from [package.json](../frontend/package.json).** The backend runs the raw `ws` package ([chat.gateway.ts:24](../backend/src/modules/chat/chat.gateway.ts#L24)), which is wire-incompatible with socket.io. Use the browser's built-in `WebSocket` — no dependency needed.
-- [ ] Vite dev proxy for `/api` and `/uploads` → `http://backend:5000`, so the app talks to one origin and `cors` stays simple.
-- [ ] `src/types/ui.types.ts` — mirror the real backend payloads (see [ENDPOINTS.md](ENDPOINTS.md)). Import shared shapes from `@matcha/shared` once Tony promotes them there.
-- [ ] `src/api/client.ts` — one fetch wrapper: injects `Authorization: Bearer <token>`, parses `{ error }` / `{ errors }` bodies, throws a typed error. Every `*.api.ts` goes through it.
-- [ ] `src/api/{auth,profiles,browsing,chat,notifications}.api.ts` — thin typed functions per endpoint.
-- [ ] `src/context/AuthContext.tsx` — token + current user, `login`/`logout`/`register`, persist token, hydrate on boot, expose `isAuthenticated` and `isProfileComplete`.
-- [ ] `src/context/SocketContext.tsx` — single `WebSocket` to `ws://<host>:5000/ws?token=<jwt>`, opened on login, closed on logout. Auto-reconnect with backoff. Routes inbound frames by `type` (`chat_message`, `user_status`, `error`, and `notification` once item 6 of the backend TODO lands). Must be mounted **above** the router so it stays alive across every page.
-- [ ] `<ProtectedRoute>` — redirect to `/login` when unauthenticated; redirect to `/profile/setup` when authenticated but the profile is incomplete (backend refuses browsing until gender, orientation, bio, location and an avatar all exist — [browsing.service.ts:36](../backend/src/modules/browsing/browsing.service.ts#L36)).
-- [ ] App shell: `<Header>` / `<main>` / `<Footer>`. **Mandatory** — the subject requires all three.
+- [x] Dropped `socket.io-client`. The backend runs the raw `ws` package, which socket.io cannot talk
+      to: the handshake never completes. The browser's built-in `WebSocket` needs no dependency.
+- [x] `tsconfig.json` filled in — it was an empty file, so `npm run build` could not run at all.
+- [x] Vite dev proxy for `/api`, `/uploads` and `/ws`, so the browser only ever sees one origin and
+      CORS stays out of development. `/ws` needs `ws: true` for the upgrade handshake.
+- [x] `src/types/ui.types.ts` — every payload, with `Wire*` types kept separate where the backend's
+      wire shape differs from what the app wants.
+- [x] `src/api/client.ts` — one request path: query strings, the JWT, FormData handling, and the
+      backend's two error shapes collapsed into a single `ApiError`.
+- [x] `src/api/{auth,profiles,browsing,interactions,chat,notifications}.api.ts`. `interactions` had
+      no placeholder but is its own route group.
+- [x] `src/context/AuthContext.tsx` — session with three states, so a refresh does not flash the
+      login page while the stored token is being checked. A token is only discarded on a real 401,
+      not on a network error, so a backend restart does not log everyone out.
+- [x] `src/context/SocketContext.tsx` — one socket above the router, reconnect with backoff, except
+      on close codes 4001/4002 which mean the token is dead and retrying would loop forever.
+- [x] `<ProtectedRoute>` and `<AnonymousOnlyRoute>`. Incomplete profiles are sent to
+      `/profile/setup`, mirroring the backend's own completeness rule exactly.
+- [x] App shell: header / main / footer, with a bottom tab bar under `md`.
+- [x] `<ErrorBoundary>` so a render crash names the component instead of showing a blank page.
 
-## 1. Auth pages
+## 1. Auth pages — done
 
-- [ ] `/register` — email, username, first name, last name, password. Mirror the backend rules client-side so errors are caught before the request: username `^[a-zA-Z0-9_]{3,30}$`, valid email ≤255 chars, names 1–50 chars, password 8–100 chars with upper + lower + digit + special, and not a common dictionary word (backend checks ~1000 of them). Render the per-field `{ errors: { field: msg } }` object the API returns.
-- [ ] `/verify-email` — **route name is fixed**: the verification email links to `${CLIENT_URL}/verify-email?token=...` ([mailer.ts:15](../backend/src/utils/mailer.ts#L15)). Read `token` from the query string, call `GET /api/auth/verify-email?token=`, show success or failure, link to login.
-- [ ] `/login` — username **or** email, plus password. Handle the specific 401 "Please verify your email address before logging in" distinctly from bad credentials.
-- [ ] `/forgot-password` — email field. Always show the same neutral confirmation (the backend deliberately doesn't reveal whether the account exists).
-- [ ] `/reset-password` — **route name is fixed**: reset email links to `${CLIENT_URL}/reset-password?token=...` ([mailer.ts:32](../backend/src/utils/mailer.ts#L32)). Token from query, new password + confirm, same password policy.
-- [ ] Logout — one click, reachable from every page (header). Clears token, closes the socket.
+- [x] `/register` — validation mirrors the backend, runs on blur, focus moves to the first visible
+      error on submit. Live password checklist. Ends on a "confirm your email" screen rather than
+      signing in, because the backend refuses login until the address is verified.
+- [x] `/verify-email` — route name fixed by the mailer. Guards against React StrictMode running the
+      effect twice, which would spend the single-use token and report a false failure.
+- [x] `/login` — doubles as the landing page. Surfaces the backend's exact wording for the
+      unverified-account case.
+- [x] `/forgot-password` — deliberately does not reveal whether the address is registered.
+- [x] `/reset-password` — route name fixed by the mailer. Handles a missing token separately from a
+      rejected one.
+- [x] Logout from any page, in the header.
 
-## 2. Profile
+Verified end to end against the running stack: register creates an unverified user, login before
+verification returns the backend's wording, the token verifies, login then lands on profile setup,
+and a reset token changes the password and invalidates the old one.
 
-- [ ] `/profile/setup` — first-run wizard: gender, sexual preference (default bisexual), biography, interest tags, location, photos. Block access to the rest of the app until complete.
-- [ ] `/profile/edit` — same fields, editable at any time.
-- [ ] **Tags input** — free text + reusable: suggest existing tags, allow new ones. Backend lowercases and trims, and upserts into the shared `tags` table.
-- [ ] **Photo manager** — up to 5 (backend rejects the 6th), `multipart/form-data` field name is `picture`, only JPEG/PNG/WebP, 5 MB cap. Pick which one is the avatar, delete any. Show the constraints in the UI so the user never hits a raw error.
-- [ ] **Location** — ask for GPS with explicit consent (`navigator.geolocation`), fall back to a manual city/neighbourhood field on refusal or failure. Editable later. Coordination needed on `location_name` — see item 10 of the backend TODO.
-- [ ] **Fame rating** displayed on own profile.
-- [ ] "Who viewed me" and "Who liked me" lists. *Blocked on backend item 7.*
-- [ ] Age / birthdate field. *Blocked on backend item 2.*
-- [ ] Edit first name / last name / email. *Blocked on backend item 8.*
+---
 
-## 3. Browsing & search
+## 2. Profile — next up
 
-- [ ] `/browse` — suggested profiles from `GET /api/browsing/match`. Card grid, avatar, name, age, distance, fame, shared tags.
-- [ ] Filter controls: age range, fame range, distance, tags. Only `minFame` and `maxDistance` work today — *the rest is blocked on backend items 2, 3 and 4.*
-- [ ] Sort controls: age, location, fame rating, common tags. *Blocked on backend item 3.*
-- [ ] `/search` — advanced search page. *Blocked on backend item 5.*
-- [ ] Handle the 400 "Profile incomplete" response gracefully by routing to `/profile/setup` rather than showing an error.
+- [ ] `/profile/setup` — first-run wizard: gender, orientation, biography, tags, birthdate,
+      location, photos. Everything else stays locked until this is complete.
+- [ ] `/profile` — own profile, with fame rating, who viewed me, who liked me.
+- [ ] `/profile/edit` — same fields, editable later. Changing the email warns first, since it sends
+      a new verification link and signs the user out until they click it.
+- [ ] Tag input — free text plus suggestions, reusable across users.
+- [ ] Photo manager — up to 5, JPEG/PNG/WebP, 5 MB, pick the avatar, delete any. Mirror those limits
+      in the UI so nobody meets a raw 400.
+- [ ] **Location — frontend owns this, nothing needed from the backend.** GPS with explicit consent
+      via `navigator.geolocation`, a manual city fallback when refused, editable later. The browser
+      already has the fix; the backend just stores `latitude`, `longitude` and `locationName`.
+
+## 3. Browsing and search
+
+- [ ] `/browse` — suggested profiles from `GET /api/browsing/candidates`.
+- [ ] Filters: age, fame, distance. Sorting: age, distance, fame, common tags. All supported
+      server-side now.
+- [ ] `/search` — advanced search, same filters plus tags.
+- [ ] Handle the 400 "Profile incomplete" by routing to setup rather than showing an error.
 
 ## 4. Profile view
 
-- [ ] `/users/:id` — everything except email and password. Photo gallery, bio, tags, fame, distance.
-- [ ] Online indicator, and last-seen date/time when offline (`isOnline` / `lastSeen` come back on the profile; live updates arrive via the `user_status` socket frame).
-- [ ] Like / unlike button. Must be disabled with an explanation when the current user has no avatar — the backend rejects it ([interactions.service.ts:10](../backend/src/modules/interactions/interactions.service.ts#L10)).
-- [ ] Clear relationship state: "likes you" (`hasLikedViewer`) and "connected" (`isConnected`) are already returned by `GET /api/profiles/:userId`.
-- [ ] Block button and report-as-fake-account button (report takes an optional `{ reason }`).
-- [ ] Visiting the page records a visit automatically — no extra call needed.
+- [ ] `/users/:id` — everything except email and password. Gallery, bio, tags, fame, distance, age.
+- [ ] Online indicator and last seen, updated live from the `user_status` frame.
+- [ ] Like / unlike, disabled with an explanation when the current user has no avatar, because the
+      backend rejects it.
+- [ ] "Likes you" and "connected" states — both already returned by the profile endpoint.
+- [ ] Block and report. Blocking destroys the likes both ways, so confirm before it happens.
 
 ## 5. Chat
 
-- [ ] `/chat` and `/chat/:userId` — conversation list + thread.
-- [ ] History via `GET /api/chat/history/:userId`. Note: **sending is WebSocket-only**, there is no REST send endpoint. Send `{ type: 'chat_message', recipientId, content }` over the socket.
-- [ ] Handle the `{ type: 'error' }` frame ("You can only message mutual matches") without a console error.
-- [ ] Optimistic append, then reconcile with the echoed `chat_message` frame the server sends back to the sender.
-- [ ] Conversation list with unread counts. *Blocked on backend item 9.*
+- [ ] `/chat` — conversation list with unread counts.
+- [ ] `/chat/:userId` — thread. **Sending is WebSocket-only**, there is no REST endpoint for it.
+- [ ] Handle the `error` frame ("You can only message mutual matches") without a console error.
+- [ ] Optimistic append, reconciled against the frame the server echoes back to the sender.
 
-## 6. Notifications & global indicators
+## 6. Notifications and badges
 
-- [ ] Header badge for unread notifications, visible from **every** page (subject requirement).
-- [ ] Header badge for unread messages, visible from every page. *Blocked on backend item 9.*
-- [ ] Notifications dropdown/page: list from `GET /api/notifications`, mark all read with `PATCH /api/notifications/read`.
-- [ ] Live updates for the five required events (like, view, message, match, unlike) within 10 seconds. Right now only `chat_message` arrives live — *blocked on backend item 6.* Until then the badge will only be accurate on page load.
+- [ ] Header badge for unread notifications, visible from every page.
+- [ ] Header badge for unread messages.
+- [ ] Notifications list, mark all read.
+- [ ] Live updates for all five events. The socket already delivers them; the UI has to consume them.
 
-## 7. Cross-cutting — checked hard at defense
+## 7. Cross-cutting
 
-- [ ] **Zero unhandled errors in the browser console.** Every rejected promise caught, every API error surfaced as UI.
-- [ ] Error boundary + a 404 page for unknown routes.
-- [ ] Loading and empty states on every list (no bare white screens).
-- [ ] **Mobile-friendly** at small widths — mandatory, not polish.
-- [ ] Verified working in current **Firefox and Chrome**.
-- [ ] No XSS: never `dangerouslySetInnerHTML`. Note the backend HTML-escapes names at registration, so `&#x27;` style entities may come back in stored strings — decide whether to unescape on display or ask Tony to stop escaping at rest.
-- [ ] All forms validated client-side, with the server response as the source of truth.
-- [ ] No secrets in frontend code; API base URL comes from a Vite env var.
+- [x] Zero unhandled errors in the console — verified on every page built so far.
+- [x] Error boundary and a 404 page.
+- [x] Mobile-friendly, checked at 375px.
+- [x] Visible focus ring everywhere, `prefers-reduced-motion` respected.
+- [x] Specific error messages: status, endpoint, and the failing field, never "something went wrong".
+- [ ] Loading and empty states on every list, once there are lists.
+- [ ] Final pass in current Firefox and Chrome.
