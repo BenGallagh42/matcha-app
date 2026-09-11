@@ -29,8 +29,12 @@ export interface MessageResponse {
 export type Gender = 'male' | 'female' | 'other';
 export type SexualPreference = 'male' | 'female' | 'bisexual';
 
-/** The four notification types createNotification() is ever called with. */
-export type NotificationType = 'like' | 'match' | 'unlike' | 'view';
+/**
+ * The five notification types createNotification() is ever called with — one per
+ * event the subject requires. 'message' is raised by the WebSocket gateway when a
+ * direct message is delivered, the other four by the interactions service.
+ */
+export type NotificationType = 'like' | 'match' | 'unlike' | 'view' | 'message';
 
 /* ------------------------------------------------------------------ *
  * Auth

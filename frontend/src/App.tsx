@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { SocketProvider, useSocket } from '@/context/SocketContext';
 import { ApiError } from '@/api/client';
 
 /** Renders any thrown value as a specific message, never a generic one. */
@@ -137,6 +138,8 @@ function AuthPanel() {
         </div>
       </dl>
 
+      <SocketPanel />
+
       <button
         type="button"
         onClick={logout}
@@ -148,13 +151,37 @@ function AuthPanel() {
   );
 }
 
+/** Shows the live connection state so step 4 can be verified by eye. */
+function SocketPanel() {
+  const { status, error, onlineUserIds } = useSocket();
+
+  const tone =
+    status === 'open'
+      ? 'border-green-300 bg-green-50 text-green-900'
+      : status === 'reconnecting' || status === 'connecting'
+        ? 'border-amber-300 bg-amber-50 text-amber-900'
+        : 'border-neutral-300 bg-neutral-50 text-neutral-700';
+
+  return (
+    <div className={`rounded-md border p-3 text-sm ${tone}`}>
+      <p>
+        Live connection: <span className="font-medium">{status}</span>
+      </p>
+      <p className="mt-1 text-xs">{onlineUserIds.size} user(s) seen online</p>
+      {error && <p className="mt-2 font-mono text-xs break-all">{error}</p>}
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <div className="mx-auto max-w-md p-8">
-        <h1 className="mb-6 text-2xl font-semibold">Matcha</h1>
-        <AuthPanel />
-      </div>
+      <SocketProvider>
+        <div className="mx-auto max-w-md p-8">
+          <h1 className="mb-6 text-2xl font-semibold">Matcha</h1>
+          <AuthPanel />
+        </div>
+      </SocketProvider>
     </AuthProvider>
   );
 }

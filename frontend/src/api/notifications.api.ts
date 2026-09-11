@@ -19,9 +19,9 @@ export function toNotification(row: WireNotification): Notification {
 /**
  * The 50 most recent notifications, newest first.
  *
- * Only covers likes, matches, unlikes and profile views — receiving a message
- * does not create a notification row, so the message badge is driven by the
- * conversation unread counts instead.
+ * Covers all five events the subject requires: like, match, unlike, view and
+ * message. Messages also carry an unread count per conversation, so the header
+ * badge can use either source.
  */
 export function getNotifications(signal?: AbortSignal): Promise<Notification[]> {
   return api
