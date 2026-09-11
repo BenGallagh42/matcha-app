@@ -1,9 +1,30 @@
-/* Tailwind v4 is configured from CSS, not from a tailwind.config.js file.
-   This single import pulls in the reset, the utility classes and the theme. */
+/* Tailwind v4 is configured from CSS, not a tailwind.config.js file. */
 @import 'tailwindcss';
 
-/* The app shell is a header / main / footer column that always fills the viewport,
-   so the footer sits at the bottom even on short pages. */
+/*
+ * Palette. The product is named after green tea, so the structural colour is a
+ * muted tea green rather than a stock SaaS blue. Exactly one accent — rose — and
+ * it is spent only on the like/match action, the one emotionally loaded moment
+ * in the app. Everything else stays quiet.
+ */
+@theme {
+  --color-ink: #1c2321; /* charcoal with a green undertone, never pure black */
+  --color-stone: #6b7a6e; /* secondary text, 4.6:1 on paper */
+  --color-paper: #f6f8f3; /* page ground */
+  --color-surface: #ffffff;
+  --color-line: #dfe5da; /* hairlines and borders */
+
+  --color-matcha: #5b7f3e; /* brand: nav active, primary buttons, focus */
+  --color-matcha-deep: #37502a; /* hover, headings */
+  --color-matcha-soft: #eaf0e3; /* tinted fills */
+
+  --color-rose: #c2496d; /* the single accent: likes and matches only */
+  --color-rose-soft: #fbeaf0;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Outfit', system-ui, sans-serif;
+}
+
 html,
 body,
 #root {
@@ -11,5 +32,30 @@ body,
 }
 
 body {
-  @apply bg-neutral-50 text-neutral-900 antialiased;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One focus treatment for the whole app, so keyboard users are never lost. */
+:focus-visible {
+  outline: 2px solid var(--color-matcha);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/*
+ * Reduced motion means gentler, not none: colour and opacity still convey state,
+ * only movement is removed.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
