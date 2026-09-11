@@ -3,7 +3,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import * as chatService from './chat.service';
-import { NotificationRow } from '../notifications/notifications.service';
+import { NotificationRow, createNotification } from '../notifications/notifications.service';
 
 interface AuthenticatedSocket extends WebSocket {
   userId?: number;
@@ -124,16 +124,28 @@ export class ChatGateway {
         }
 
         sender.send(JSON.stringify(messageData));
+
+        try {
+          const notification = await createNotification(
+            recipientId,
+            sender.userId,
+            'message',
+            `You received a message from ${sender.username || 'a user'}`
+          );
+          this.sendNotification(recipientId, notification);
+        } catch (err) {
+          console.error('Failed to process message notification:', err);
+        }
       }
     }
   }
 
-public sendNotification(recipientId: number, notification: NotificationRow): void {
-  const ws = this.clients.get(recipientId);
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ type: 'notification:received', notification }));
+  public sendNotification(recipientId: number, notification: NotificationRow): void {
+    const ws = this.clients.get(recipientId);
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'notification:received', notification }));
+    }
   }
-}
 
   private broadcastStatus(userId: number, isOnline: boolean) {
     const payload = JSON.stringify({ type: 'user_status', userId, isOnline });

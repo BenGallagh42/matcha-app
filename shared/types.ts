@@ -48,7 +48,7 @@ export interface UserProfileData {
   locationName: string | null;
   isCustomLocation: boolean;
   isOnline: boolean;
-  lastSeen: Date | null;
+  lastSeen: string | null;
   tags: string[];
   pictures: Array<{ id: number; url: string; isProfilePicture: boolean }>;
   hasLikedViewer?: boolean;
@@ -81,7 +81,7 @@ export interface InteractionUserSummary {
   firstName: string;
   lastName: string;
   avatarUrl: string | null;
-  timestamp: Date;
+  timestamp: string;
 }
 
 export interface ConversationSummary {
@@ -91,7 +91,7 @@ export interface ConversationSummary {
   matchLastName: string;
   avatarUrl: string | null;
   lastMessage: string | null;
-  lastMessageCreatedAt: Date | null;
+  lastMessageCreatedAt: string | null;
   unreadCount: number;
 }
 
@@ -101,7 +101,7 @@ export interface MessageRow {
   receiver_id: number;
   content: string;
   is_read?: boolean;
-  created_at: Date;
+  created_at: string;
 }
 
 export interface NotificationRow {
@@ -111,5 +111,5 @@ export interface NotificationRow {
   sender_id: number;
   message: string;
   is_read: boolean;
-  created_at: Date;
+  created_at: string;
 }

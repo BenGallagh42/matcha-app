@@ -186,6 +186,12 @@ export async function updateProfile(
     }
 
     // 3. Profiles Table Upsert
+    const isCustom = data.isCustomLocation ?? false;
+
+    const lat = data.latitude !== undefined ? data.latitude : null;
+    const lng = data.longitude !== undefined ? data.longitude : null;
+    const locName = data.locationName ? data.locationName.trim() : null;
+
     await client.query(
       `INSERT INTO profiles (user_id, gender, sexual_preference, biography, birthdate, latitude, longitude, location_name, is_custom_location)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -197,17 +203,17 @@ export async function updateProfile(
          latitude = COALESCE(EXCLUDED.latitude, profiles.latitude),
          longitude = COALESCE(EXCLUDED.longitude, profiles.longitude),
          location_name = COALESCE(EXCLUDED.location_name, profiles.location_name),
-         is_custom_location = COALESCE(EXCLUDED.is_custom_location, profiles.is_custom_location)`,
+         is_custom_location = EXCLUDED.is_custom_location`,
       [
         userId,
         data.gender || null,
         data.sexualPreference || 'bisexual',
         data.biography || null,
         data.birthdate || null,
-        data.latitude ?? null,
-        data.longitude ?? null,
-        data.locationName || null,
-        data.isCustomLocation ?? false,
+        lat,
+        lng,
+        locName,
+        isCustom,
       ]
     );
 
