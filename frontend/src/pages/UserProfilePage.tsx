@@ -1,0 +1,445 @@
+/**
+ * Someone else's profile.
+ *
+ * Opening this page records a visit server-side and bumps their fame rating, so
+ * it must only ever be fetched when the user genuinely opened it — never to
+ * prefetch or preview.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, Link } from 'react-router-dom';
+import {
+  HeartIcon,
+  HeartBreakIcon,
+  ProhibitIcon,
+  ChatCircleIcon,
+  WarningIcon,
+  MapPinIcon,
+  StarIcon,
+} from '@phosphor-icons/react';
+import * as profilesApi from '@/api/profiles.api';
+import * as interactionsApi from '@/api/interactions.api';
+import { ApiError } from '@/api/client';
+import { useAuth } from '@/context/AuthContext';
+import { useSocket } from '@/context/SocketContext';
+import { PhotoGallery } from '@/components/PhotoGallery';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { distanceKm, formatDistance, formatLastSeen } from '@/lib/distance';
+import type { Profile } from '@/types/ui.types';
+
+type Dialog = 'block' | 'report' | 'unlike' | null;
+
+export default function UserProfilePage() {
+  const { userId } = useParams<{ userId: string }>();
+  const targetId = Number(userId);
+  const navigate = useNavigate();
+  const { user: me } = useAuth();
+  const { onlineUserIds } = useSocket();
+
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [reportReason, setReportReason] = useState('');
+  /** Stand-in for the "I liked them" flag the API does not return. See below. */
+  const [likeSentThisVisit, setLikeSentThisVisit] = useState(false);
+
+  // Fetching this page logs a profile visit. React StrictMode runs effects twice
+  // in development, which would record two visits and inflate their fame rating,
+  // so the fetch is fired once per target id.
+  const fetchedFor = useRef<number | null>(null);
+
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      const fresh = await profilesApi.getProfileById(targetId, signal);
+      setProfile(fresh);
+    },
+    [targetId]
+  );
+
+  useEffect(() => {
+    if (!Number.isFinite(targetId)) {
+      setLoadError('That profile address is not valid.');
+      setLoading(false);
+      return;
+    }
+    if (fetchedFor.current === targetId) return;
+    fetchedFor.current = targetId;
+
+    setLoading(true);
+    setLoadError(null);
+
+    // Deliberately not aborted on cleanup. The guard above already limits this to
+    // one request per profile, so aborting would cancel the only fetch that will
+    // ever run — under StrictMode the first pass gets cancelled and the second
+    // returns early, leaving the page permanently empty. There is nothing to save
+    // by cancelling either: the visit is recorded the moment the request reaches
+    // the server, whether or not we are still listening for the answer.
+    load()
+      .catch((err: unknown) => {
+        setLoadError(err instanceof Error ? err.message : 'This profile could not be loaded.');
+      })
+      .finally(() => setLoading(false));
+  }, [targetId, load]);
+
+  /**
+   * Runs an interaction.
+   *
+   * Deliberately does NOT re-fetch the profile afterwards. `getProfileById` records
+   * a visit every time it is called, so refreshing after each action would count a
+   * phantom view for every like and unlike, inflating both the view list and the
+   * fame rating that is derived from it. Each action already returns enough to
+   * update the state locally.
+   */
+  async function run(action: () => Promise<unknown>, successNotice?: string) {
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await action();
+      if (successNotice) setNotice(successNotice);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'That action failed and gave no reason.'
+      );
+    } finally {
+      setBusy(false);
+      setDialog(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="aspect-[4/5] animate-pulse rounded-xl bg-matcha-soft" />
+        <div className="flex flex-col gap-3">
+          <div className="h-9 w-2/3 animate-pulse rounded bg-matcha-soft" />
+          <div className="h-4 w-1/2 animate-pulse rounded bg-matcha-soft" />
+          <div className="mt-4 h-24 animate-pulse rounded bg-matcha-soft" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !profile) {
+    return (
+      <div className="py-12">
+        <h1 className="font-display text-3xl font-medium text-ink">Profile unavailable</h1>
+        <p className="mt-3 max-w-prose text-sm text-stone">
+          {loadError ?? 'This profile could not be loaded.'}
+        </p>
+        <Link
+          to="/browse"
+          className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-matcha px-4 text-sm font-medium text-white transition-transform duration-150 active:scale-[0.97]"
+        >
+          Back to browsing
+        </Link>
+      </div>
+    );
+  }
+
+  const isOnline = onlineUserIds.has(profile.userId) || profile.isOnline;
+  const iHaveAvatar = me?.pictures.some((picture) => picture.isProfilePicture) ?? false;
+
+  // The payload gives `hasLikedViewer` (they liked me) and `isConnected` (both
+  // directions), but not "I liked them" on its own — the backend computes it and
+  // then only exposes the AND. So a one-sided like I sent is indistinguishable
+  // from no like at all after a reload, and the only honest thing to do is track
+  // it for this visit and ask for the field. Raised in docs/todo_backend.md.
+  const theyLikeMe = profile.hasLikedViewer ?? false;
+  const connected = profile.isConnected ?? false;
+  const iLikeThem = connected || likeSentThisVisit;
+
+  const myTags = new Set(me?.tags ?? []);
+  const shared = profile.tags.filter((tag) => myTags.has(tag));
+
+  const distance =
+    me?.latitude != null && me.longitude != null && profile.latitude != null && profile.longitude != null
+      ? distanceKm(me.latitude, me.longitude, profile.latitude, profile.longitude)
+      : null;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <PhotoGallery pictures={profile.pictures} name={profile.firstName} />
+
+        <div className="flex flex-col gap-5">
+          <header>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-3xl font-medium text-ink">
+                {profile.firstName} {profile.lastName}
+                {profile.age !== null && <span className="text-stone">, {profile.age}</span>}
+              </h1>
+
+              {/* Presence as a word, not only a colour. */}
+              <span
+                className={[
+                  'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
+                  isOnline ? 'bg-matcha-soft text-matcha-deep' : 'bg-paper text-stone',
+                ].join(' ')}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 rounded-full ${isOnline ? 'bg-matcha' : 'bg-stone/60'}`}
+                />
+                {isOnline ? 'Online now' : formatLastSeen(profile.lastSeen)}
+              </span>
+            </div>
+
+            <p className="mt-1 text-sm text-stone">@{profile.username}</p>
+
+            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone">
+              {distance !== null && (
+                <span className="flex items-center gap-1.5">
+                  <MapPinIcon size={15} weight="fill" aria-hidden="true" />
+                  {formatDistance(distance)}
+                  {profile.locationName && ` · ${profile.locationName}`}
+                </span>
+              )}
+              <span className="flex items-center gap-1.5">
+                <StarIcon size={15} weight="fill" aria-hidden="true" />
+                Fame <span className="font-mono tabular-nums">{Math.round(profile.fameRating)}</span>
+              </span>
+            </p>
+          </header>
+
+          {(theyLikeMe || connected) && (
+            <p
+              className={[
+                'rounded-lg px-3 py-2 text-sm font-medium',
+                connected ? 'bg-matcha-soft text-matcha-deep' : 'bg-rose-soft text-rose',
+              ].join(' ')}
+            >
+              {connected
+                ? `You and ${profile.firstName} liked each other. You can message now.`
+                : `${profile.firstName} likes you.`}
+            </p>
+          )}
+
+          {profile.biography && (
+            <p className="max-w-prose text-base leading-relaxed whitespace-pre-line text-ink">
+              {profile.biography}
+            </p>
+          )}
+
+          {profile.tags.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-ink">
+                Interests
+                {shared.length > 0 && (
+                  <span className="font-normal text-stone">
+                    {' '}
+                    · <span className="font-mono tabular-nums">{shared.length}</span> in common
+                  </span>
+                )}
+              </span>
+              <ul className="flex flex-wrap gap-2">
+                {profile.tags.map((tag) => {
+                  const isShared = myTags.has(tag);
+                  return (
+                    <li
+                      key={tag}
+                      className={[
+                        'rounded-full px-3 py-1 text-sm',
+                        isShared
+                          ? 'bg-matcha text-white'
+                          : 'border border-line text-stone',
+                      ].join(' ')}
+                    >
+                      {tag}
+                      {isShared && <span className="sr-only"> (you share this)</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex flex-col gap-3 border-t border-line pt-5">
+            {!iHaveAvatar && !iLikeThem && (
+              <p className="rounded-lg bg-paper px-3 py-2 text-sm text-stone">
+                Add a profile picture before you can like anyone.{' '}
+                <Link to="/profile/setup" className="text-matcha-deep underline underline-offset-4">
+                  Add one now
+                </Link>
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {connected ? (
+                <>
+                  <Link
+                    to={`/chat/${profile.userId}`}
+                    className="flex min-h-11 items-center gap-2 rounded-lg bg-matcha px-4 text-sm font-medium text-white transition-[transform,background-color] duration-150 hover:bg-matcha-deep active:scale-[0.97]"
+                  >
+                    <ChatCircleIcon size={18} weight="fill" aria-hidden="true" />
+                    Message
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setDialog('unlike')}
+                    disabled={busy}
+                    className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm font-medium text-stone transition-[transform,color] duration-150 hover:text-rose active:scale-[0.97] disabled:opacity-60"
+                  >
+                    <HeartBreakIcon size={18} aria-hidden="true" />
+                    Disconnect
+                  </button>
+                </>
+              ) : iLikeThem ? (
+                <>
+                  <span className="flex min-h-11 items-center gap-2 rounded-lg bg-rose-soft px-4 text-sm font-medium text-rose">
+                    <HeartIcon size={18} weight="fill" aria-hidden="true" />
+                    You liked {profile.firstName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDialog('unlike')}
+                    disabled={busy}
+                    className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm font-medium text-stone transition-[transform,color] duration-150 hover:text-rose active:scale-[0.97] disabled:opacity-60"
+                  >
+                    <HeartBreakIcon size={18} aria-hidden="true" />
+                    Remove like
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run(
+                      async () => {
+                        // The response says whether this completed a match, which
+                        // is exactly the state change — no re-fetch required.
+                        const { isMatch } = await interactionsApi.likeUser(profile.userId);
+                        setLikeSentThisVisit(true);
+                        setProfile((current) =>
+                          current ? { ...current, isConnected: isMatch } : current
+                        );
+                      },
+                      theyLikeMe
+                        ? `You and ${profile.firstName} are connected.`
+                        : `You liked ${profile.firstName}.`
+                    )
+                  }
+                  disabled={busy || !iHaveAvatar}
+                  className="flex min-h-11 items-center gap-2 rounded-lg bg-rose px-4 text-sm font-medium text-white transition-[transform,background-color] duration-150 hover:bg-rose/90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <HeartIcon size={18} weight="fill" aria-hidden="true" />
+                  {theyLikeMe ? 'Like back' : 'Like'}
+                </button>
+              )}
+
+              {/* Destructive actions sit apart from the primary one. */}
+              <button
+                type="button"
+                onClick={() => setDialog('block')}
+                disabled={busy}
+                className="ml-auto flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm text-stone transition-[transform,color] duration-150 hover:text-ink active:scale-[0.97] disabled:opacity-60"
+              >
+                <ProhibitIcon size={17} aria-hidden="true" />
+                Block
+              </button>
+              <button
+                type="button"
+                onClick={() => setDialog('report')}
+                disabled={busy}
+                className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm text-stone transition-[transform,color] duration-150 hover:text-ink active:scale-[0.97] disabled:opacity-60"
+              >
+                <WarningIcon size={17} aria-hidden="true" />
+                Report
+              </button>
+            </div>
+
+            {notice && (
+              <p role="status" className="text-sm text-matcha-deep">
+                {notice}
+              </p>
+            )}
+            {actionError && (
+              <p role="alert" className="rounded-lg bg-rose-soft px-3 py-2 text-sm text-rose">
+                {actionError}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={dialog === 'unlike'}
+        title={connected ? `Disconnect from ${profile.firstName}?` : `Remove your like?`}
+        confirmLabel={connected ? 'Disconnect' : 'Remove like'}
+        destructive
+        busy={busy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() =>
+          void run(async () => {
+            await interactionsApi.unlikeUser(profile.userId);
+            setLikeSentThisVisit(false);
+            // Removing my like breaks the match by definition, so the connection
+            // is gone whichever direction it was.
+            setProfile((current) => (current ? { ...current, isConnected: false } : current));
+          }, connected
+            ? `You are no longer connected to ${profile.firstName}.`
+            : `Your like has been removed.`)
+        }
+      >
+        {connected
+          ? 'Your conversation closes and neither of you can message the other. You can like them again later, but the messages will not come back.'
+          : `${profile.firstName} stops getting notifications from you. Nothing tells them you had liked them.`}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={dialog === 'block'}
+        title={`Block ${profile.firstName}?`}
+        confirmLabel="Block"
+        destructive
+        busy={busy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() =>
+          void run(async () => {
+            await interactionsApi.blockUser(profile.userId);
+            navigate('/browse', { replace: true });
+          })
+        }
+      >
+        They disappear from your suggestions, neither of you gets notifications from the other, and
+        any likes between you are deleted — including a match, which cannot be restored by
+        unblocking.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={dialog === 'report'}
+        title={`Report ${profile.firstName} as a fake account?`}
+        confirmLabel="Send report"
+        busy={busy}
+        onCancel={() => setDialog(null)}
+        onConfirm={() =>
+          void run(
+            () => interactionsApi.reportUser(profile.userId, reportReason.trim() || undefined),
+            'Report sent. Thank you.'
+          )
+        }
+      >
+        <label htmlFor="report-reason" className="mb-2 block">
+          This goes to the moderators. Telling them what you noticed helps.
+        </label>
+        <textarea
+          id="report-reason"
+          value={reportReason}
+          onChange={(event) => setReportReason(event.target.value)}
+          rows={3}
+          maxLength={500}
+          placeholder="What made you think this account is fake? (optional)"
+          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink"
+        />
+      </ConfirmDialog>
+    </div>
+  );
+}

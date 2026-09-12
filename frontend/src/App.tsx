@@ -21,6 +21,7 @@ import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import ProfileSetupPage from '@/pages/ProfileSetupPage';
 import BrowsePage from '@/pages/BrowsePage';
+import UserProfilePage from '@/pages/UserProfilePage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import PlaceholderPage from '@/pages/PlaceholderPage';
 
@@ -130,10 +131,7 @@ export default function App() {
                   path="/users/:userId"
                   element={
                     <Shell>
-                      <PlaceholderPage
-                        title="Profile"
-                        summary="Someone else's profile. Opening it records a visit and lets you like, block or report them."
-                      />
+                      <UserProfilePage />
                     </Shell>
                   }
                 />
