@@ -101,6 +101,143 @@ export function Field({
   );
 }
 
+interface SelectProps<T extends string> {
+  id: string;
+  label: string;
+  value: T | '';
+  onChange: (value: T) => void;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  /** Shown as the first, unselectable entry when nothing is chosen yet. */
+  placeholder: string;
+  hint?: string;
+  error?: string;
+}
+
+export function Select<T extends string>({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+  hint,
+  error,
+}: SelectProps<T>) {
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-medium text-ink">
+        {label}
+      </label>
+
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value as T)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={[errorId, hintId].filter(Boolean).join(' ') || undefined}
+        className={[
+          'min-h-11 w-full rounded-lg border bg-surface px-3 text-base text-ink',
+          'transition-colors duration-150',
+          error ? 'border-rose' : 'border-line hover:border-stone/50',
+        ].join(' ')}
+      >
+        <option value="" disabled>
+          {placeholder}
+        </option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+
+      {hint && !error && (
+        <p id={hintId} className="text-xs text-stone">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} className="text-sm text-rose">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface TextareaProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  rows?: number;
+  maxLength?: number;
+  hint?: string;
+  error?: string;
+}
+
+export function Textarea({
+  id,
+  label,
+  value,
+  onChange,
+  onBlur,
+  rows = 4,
+  maxLength,
+  hint,
+  error,
+}: TextareaProps) {
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-medium text-ink">
+          {label}
+        </label>
+        {maxLength && (
+          // Tabular figures stop the counter shifting width as digits change.
+          <span className="font-mono text-xs tabular-nums text-stone">
+            {value.length}/{maxLength}
+          </span>
+        )}
+      </div>
+
+      <textarea
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+        rows={rows}
+        maxLength={maxLength}
+        aria-invalid={Boolean(error)}
+        aria-describedby={[errorId, hintId].filter(Boolean).join(' ') || undefined}
+        className={[
+          'w-full resize-y rounded-lg border bg-surface px-3.5 py-2.5 text-base text-ink',
+          'transition-colors duration-150',
+          error ? 'border-rose' : 'border-line hover:border-stone/50',
+        ].join(' ')}
+      />
+
+      {hint && !error && (
+        <p id={hintId} className="text-xs text-stone">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} className="text-sm text-rose">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Live checklist of the password policy.
  *

@@ -19,6 +19,7 @@ import RegisterPage from '@/pages/RegisterPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import ProfileSetupPage from '@/pages/ProfileSetupPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import PlaceholderPage from '@/pages/PlaceholderPage';
 
@@ -75,10 +76,7 @@ export default function App() {
                   path="/profile/setup"
                   element={
                     <Shell>
-                      <PlaceholderPage
-                        title="Finish your profile"
-                        summary="Gender, who you are looking for, a biography, your interests, your location and at least one photo. Browsing stays locked until this is done."
-                      />
+                      <ProfileSetupPage />
                     </Shell>
                   }
                 />
