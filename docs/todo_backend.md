@@ -8,7 +8,7 @@ receiving a message now creates a notification and pushes it over the socket, th
 password validators are wired into the controller, the N+1 loop in `getUserConversations` is gone,
 and the unused `isSearch` parameter has been removed.
 
-Five items left.
+Six items left.
 
 ---
 
@@ -138,7 +138,24 @@ profile.hasLikedTarget = viewer_liked_them;
 
 I will use it as soon as it exists and drop the local workaround.
 
-## 5. A request, not a bug: an endpoint listing existing tags
+## 5. The seed gives every profile exactly one photo, so the gallery is never exercised
+
+[seed.ts:77](../backend/src/db/seed.ts) inserts a single picture per user with
+`is_profile_picture = true`. Checked against the database: all 501 profiles have exactly one.
+
+The subject allows *"up to 5 pictures, including one designated as the profile picture"*, and the
+frontend supports all five — upload, choose the avatar, delete, and a gallery with thumbnails. None
+of that is visible while browsing seeded data, because there is never a second photo to show. I had
+to insert extra rows by hand to confirm the gallery works at all.
+
+At the defence an evaluator browsing 500 profiles would never see a multi-photo profile and would
+reasonably conclude the feature is missing.
+
+Two lines in the seed loop: pick a count between 1 and 5, insert that many, mark only the first as
+the profile picture. The URLs already use a per-user `picsum.photos` seed, so varying the suffix is
+enough to get different images.
+
+## 6. A request, not a bug: an endpoint listing existing tags
 
 `GET /api/tags` returning the names already in the `tags` table. One query, no
 parameters.
