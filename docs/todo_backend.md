@@ -8,7 +8,7 @@ receiving a message now creates a notification and pushes it over the socket, th
 password validators are wired into the controller, the N+1 loop in `getUserConversations` is gone,
 and the unused `isSearch` parameter has been removed.
 
-Two items left.
+Three items left.
 
 ---
 
@@ -57,6 +57,29 @@ live in the same place, and the sorting is already here.
 Priority is genuinely low: at 500 seeded profiles this is not measurable, and the defence will not
 exercise it. Worth doing if the candidate query grows filters that widen the result set, or if you
 are touching that function anyway.
+
+---
+
+## 3. A request, not a bug: an endpoint listing existing tags
+
+`GET /api/tags` returning the names already in the `tags` table. One query, no
+parameters.
+
+**Why I am asking.** The subject requires tags to be *reusable* (IV.2) and makes the number of
+shared tags one of the three things matches are ranked on (IV.3). Your implementation already
+satisfies the reusable part correctly — there is one shared `tags` table and writing `coffee` reuses
+the existing row instead of creating a second one. I verified that: after adding two tags from the
+frontend the table was still at ten rows.
+
+What is missing is a way for the reuse to actually happen. With nothing to suggest, the setup form
+can only offer a list I hardcoded from the seed, so anything a user invents is invisible to everyone
+else forever. And because the ranking compares tag names exactly, one person writing `coding` and
+another writing `programming` share zero tags despite liking the same thing — a third of the
+matching criteria quietly stops working.
+
+To be clear about what this is: the subject does not ask for this endpoint. It asks for reusable
+tags that drive matching, and this is the simplest way to make that true in practice rather than
+only on paper. Low priority, small change.
 
 ---
 

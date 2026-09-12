@@ -3,8 +3,8 @@
 Progress log so Tony can see where the frontend is without reading the diff.
 
 **Done:** build tooling, the typed API layer over every endpoint, auth session handling, the live
-socket, routing with guards, the app shell, and all five signed-out pages.
-**Next:** the profile flow, then browse, then chat.
+socket, routing with guards, the app shell, all five signed-out pages, and profile setup.
+**Next:** browse, then the profile view, then chat.
 
 Stack: React 18 + TypeScript + Vite + Tailwind v4 + react-router-dom 6, native browser `WebSocket`,
 `@phosphor-icons/react`.
@@ -58,19 +58,20 @@ and a reset token changes the password and invalidates the old one.
 
 ---
 
-## 2. Profile — next up
+## 2. Profile
 
-- [ ] `/profile/setup` — first-run wizard: gender, orientation, biography, tags, birthdate,
-      location, photos. Everything else stays locked until this is complete.
-- [ ] `/profile` — own profile, with fame rating, who viewed me, who liked me.
-- [ ] `/profile/edit` — same fields, editable later. Changing the email warns first, since it sends
-      a new verification link and signs the user out until they click it.
-- [ ] Tag input — free text plus suggestions, reusable across users.
-- [ ] Photo manager — up to 5, JPEG/PNG/WebP, 5 MB, pick the avatar, delete any. Mirror those limits
-      in the UI so nobody meets a raw 400.
-- [ ] **Location — frontend owns this, nothing needed from the backend.** GPS with explicit consent
-      via `navigator.geolocation`, a manual city fallback when refused, editable later. The browser
-      already has the fix; the backend just stores `latitude`, `longitude` and `locationName`.
+- [x] `/profile/setup` — one page, not a wizard, with a checklist mirroring the backend's
+      completeness rule. Doubles as the edit screen once complete, retitling itself.
+- [x] Tag input — free text plus suggestions. Suggestions come from a hardcoded copy of the seeded
+      set until there is an endpoint listing real tags (asked for in the backend TODO).
+- [x] Photo manager — up to 5, JPEG/PNG/WebP, 5 MB, pick the avatar, delete any. Saves on selection
+      rather than on submit, since uploads have their own endpoint.
+- [x] **Location** — GPS behind the browser permission prompt, a place search via OpenStreetMap, and
+      a built-in city list so coordinates are reachable with no network at all. Nothing needed from
+      the backend.
+- [ ] `/profile` — own profile as others see it, with fame rating, who viewed me, who liked me.
+- [ ] Editing first name, last name and email. Changing the email warns first: it sends a new
+      verification link and locks the account until that link is clicked.
 
 ## 3. Browsing and search
 
