@@ -8,7 +8,7 @@ receiving a message now creates a notification and pushes it over the socket, th
 password validators are wired into the controller, the N+1 loop in `getUserConversations` is gone,
 and the unused `isSearch` parameter has been removed.
 
-Three items left.
+Four items left.
 
 ---
 
@@ -39,7 +39,48 @@ succeeds and both cases return 200. But a fresh clone is misconfigured by defaul
 `.env.example` ships placeholder SMTP credentials — so password reset is broken out of the box for
 anyone setting the project up, which is how I found it.
 
-## 2. No pagination on browsing or search — low priority, but it has to be server-side
+## 2. The suggestion list ranks on one criterion, not several
+
+Found while writing [MATCHING.md](MATCHING.md), which documents the algorithm end to end.
+
+The subject asks for two separate things. We have built the second but not the first:
+
+> Matches must be intelligently determined³ based on:
+> - Proximity to the user's geographical location.
+> - The highest number of shared tags.
+> - The highest "fame rating".
+>
+> ³ *Take multiple criteria into account.*
+
+and then, separately:
+
+> The list of suggested profiles must be **sortable** by age, location, "fame rating", and common
+> tags.
+
+The sortable half works. The ranking half does not: `candidates.sort()` compares exactly one field,
+whichever the user picked, defaulting to distance alone. So a profile 400 m away with nothing in
+common outranks one 2 km away sharing every interest — the opposite of "intelligently determined",
+and it ignores the footnote asking for multiple criteria.
+
+The subject also says *"priority should be given to users within the same geographical area"*. That
+currently happens only as a side effect of the default sort, and disappears the moment the user
+sorts by anything else.
+
+**Suggested shape:** compute a relevance score once — normalise distance, shared tag count and fame
+into comparable ranges, weight them, sum, and sort by that whenever no explicit sort is requested.
+Keep the existing single-field sorts as user overrides on top. All three inputs are already on the
+row, so this is arithmetic on data you have rather than new queries, and the sort is already in JS.
+
+**Why this is yours and not mine.** Everything needed is in the response I receive, so I could score
+and sort in the browser today and it would look identical. It stops being identical the moment
+item 3 lands: with pagination the server must rank before it slices, otherwise the client only
+reorders the page it was given and the best match stays stranded on page four. Ranking belongs
+wherever the slicing happens. Ben and I weighed doing it frontend-side and chose this deliberately.
+
+This is the one remaining gap I would expect an evaluator to actually probe, since "explain your
+matching algorithm" is the obvious question for this project.
+
+## 3. No pagination on browsing or search — low priority, but it has to be server-side
 
 The candidate query has no `LIMIT`/`OFFSET`. Every request reads all matching rows with their tag
 arrays, computes a distance for each in JS, sorts the whole set, and sends the lot.
@@ -60,7 +101,7 @@ are touching that function anyway.
 
 ---
 
-## 3. A request, not a bug: an endpoint listing existing tags
+## 4. A request, not a bug: an endpoint listing existing tags
 
 `GET /api/tags` returning the names already in the `tags` table. One query, no
 parameters.
