@@ -24,7 +24,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { distanceKm, formatDistance, formatLastSeen } from '@/lib/distance';
+import { distanceKm, formatDistance } from '@/lib/distance';
+import { formatLastSeen } from '@/lib/time';
 import type { Profile } from '@/types/ui.types';
 
 type Dialog = 'block' | 'report' | 'unlike' | null;

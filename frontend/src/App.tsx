@@ -22,6 +22,7 @@ import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import ProfileSetupPage from '@/pages/ProfileSetupPage';
 import BrowsePage from '@/pages/BrowsePage';
 import UserProfilePage from '@/pages/UserProfilePage';
+import ChatPage from '@/pages/ChatPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import PlaceholderPage from '@/pages/PlaceholderPage';
 
@@ -109,10 +110,7 @@ export default function App() {
                   path="/chat"
                   element={
                     <Shell>
-                      <PlaceholderPage
-                        title="Messages"
-                        summary="Your matches, with the latest message and anything unread."
-                      />
+                      <ChatPage />
                     </Shell>
                   }
                 />
@@ -120,10 +118,7 @@ export default function App() {
                   path="/chat/:userId"
                   element={
                     <Shell>
-                      <PlaceholderPage
-                        title="Conversation"
-                        summary="Messages with one match, delivered live over the socket."
-                      />
+                      <ChatPage />
                     </Shell>
                   }
                 />

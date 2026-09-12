@@ -35,34 +35,3 @@ export function formatDistance(km: number): string {
   if (km < 10) return `${km.toFixed(1)} km away`;
   return `${Math.round(km)} km away`;
 }
-
-/**
- * "Last seen" in words.
- *
- * Exact timestamps are noise here — nobody needs to know somebody was online at
- * 14:32. Anything older than a week falls back to a date, because "23 days ago"
- * stops being easier to read than the date itself.
- */
-export function formatLastSeen(isoDate: string | null): string {
-  if (!isoDate) return 'Never seen online';
-
-  const seen = new Date(isoDate);
-  if (Number.isNaN(seen.getTime())) return 'Last seen at an unknown time';
-
-  const minutes = Math.floor((Date.now() - seen.getTime()) / 60000);
-
-  if (minutes < 1) return 'Last seen just now';
-  if (minutes < 60) return `Last seen ${minutes} minute${minutes === 1 ? '' : 's'} ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Last seen ${hours} hour${hours === 1 ? '' : 's'} ago`;
-
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `Last seen ${days} day${days === 1 ? '' : 's'} ago`;
-
-  return `Last seen on ${seen.toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })}`;
-}

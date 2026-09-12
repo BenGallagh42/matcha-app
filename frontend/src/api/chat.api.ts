@@ -48,7 +48,12 @@ export function getConversations(signal?: AbortSignal): Promise<ConversationSumm
   return api
     .get<ConversationSummary[]>('/api/chat/conversations', undefined, signal)
     .then((conversations) =>
-      [...conversations].sort((a, b) => {
+      // Every mutual match currently arrives twice: the backend's CTE matches a
+      // like row from either direction and has no DISTINCT. Keeping the first of
+      // each id stops React seeing duplicate keys and the user seeing the same
+      // conversation listed twice. Raised in docs/todo_backend.md; this filter
+      // stays harmless once it is fixed.
+      [...new Map(conversations.map((item) => [item.matchUserId, item])).values()].sort((a, b) => {
         if (!a.lastMessageCreatedAt && !b.lastMessageCreatedAt) return 0;
         if (!a.lastMessageCreatedAt) return 1;
         if (!b.lastMessageCreatedAt) return -1;
