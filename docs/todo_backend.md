@@ -8,7 +8,7 @@ receiving a message now creates a notification and pushes it over the socket, th
 password validators are wired into the controller, the N+1 loop in `getUserConversations` is gone,
 and the unused `isSearch` parameter has been removed.
 
-Six items left.
+Eight items left.
 
 ---
 
@@ -155,7 +155,54 @@ Two lines in the seed loop: pick a count between 1 and 5, insert that many, mark
 the profile picture. The URLs already use a per-user `picsum.photos` seed, so varying the suffix is
 enough to get different images.
 
-## 6. A request, not a bug: an endpoint listing existing tags
+## 6. Every conversation is returned twice
+
+`GET /api/chat/conversations` returns each mutual match duplicated. Confirmed against the running
+API — a single match between two users came back as two identical objects, which React rejects as a
+duplicate key and a user would see as the same conversation listed twice.
+
+The cause is in the `mutual_matches` CTE in
+[chat.service.ts](../backend/src/modules/chat/chat.service.ts):
+
+```sql
+WHERE (l1.liker_id = $1 OR l1.liked_id = $1)
+```
+
+For a reciprocal pair both like rows satisfy that condition:
+
+| `l1` row | matched by | `match_user_id` |
+| --- | --- | --- |
+| `(501, 6)` | `liker_id = 501` | 6 |
+| `(6, 501)` | `liked_id = 501` | 6 |
+
+There is no `DISTINCT`, so both survive. Either add `SELECT DISTINCT`, or drop to
+`WHERE l1.liker_id = $1` — one direction is enough, because the self-join already proves the like is
+reciprocated.
+
+The frontend deduplicates by match id for now; that filter is harmless once this is fixed.
+
+## 7. Two different timestamp formats in the same API
+
+Message rows serialise as proper ISO — `"2026-09-12T12:37:50.523Z"` — because the `pg` driver hands
+the route a `Date` and `JSON.stringify` formats it. But the conversation list casts with
+`created_at::text`:
+
+```sql
+lm.created_at::text AS "lastMessageCreatedAt"
+```
+
+which yields Postgres's own shape: `"2026-09-12 12:37:50.523296"` — a space instead of the `T`, and
+no timezone at all.
+
+A browser reads a bare timestamp like that as **local** time. The database stores UTC, so on a
+machine at UTC+7 every conversation in the list was stamped seven hours ahead of the identical
+message inside the thread. Both were describing the same message.
+
+Dropping `::text` and letting the driver return a `Date` makes it match every other timestamp in the
+API. The frontend normalises the bare form to UTC in the meantime, which is why the list and the
+thread now agree.
+
+## 8. A request, not a bug: an endpoint listing existing tags
 
 `GET /api/tags` returning the names already in the `tags` table. One query, no
 parameters.
