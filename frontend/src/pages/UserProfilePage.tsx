@@ -29,6 +29,23 @@ import type { Profile } from '@/types/ui.types';
 
 type Dialog = 'block' | 'report' | 'unlike' | null;
 
+/** Stored values are free text, so unexpected ones are shown rather than hidden. */
+function describeGender(gender: string | null): string {
+  if (gender === 'female') return 'Woman';
+  if (gender === 'male') return 'Man';
+  if (gender === 'other') return 'Another gender';
+  return gender ?? 'Not stated';
+}
+
+function describePreference(preference: string | null): string {
+  if (preference === 'female') return 'Women';
+  if (preference === 'male') return 'Men';
+  // The backend treats an unset preference as bisexual, so say so rather than
+  // leaving a blank that looks like missing data.
+  if (preference === 'bisexual' || preference === null) return 'Everyone';
+  return preference;
+}
+
 export default function UserProfilePage() {
   const { userId } = useParams<{ userId: string }>();
   const targetId = Number(userId);
@@ -166,8 +183,12 @@ export default function UserProfilePage() {
       : null;
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="mx-auto flex max-w-4xl flex-col gap-8">
+      {/* A fixed photo column rather than a fraction of the viewport. At a 2fr
+          share of a wide screen the portrait grew to roughly 575px tall while the
+          text beside it ran to barely 400, leaving an obvious void. Capping the
+          column keeps the two sides in the same range at any window width. */}
+      <div className="grid gap-8 md:grid-cols-[minmax(0,19rem)_1fr]">
         <PhotoGallery pictures={profile.pictures} name={profile.firstName} />
 
         <div className="flex flex-col gap-5">
@@ -222,6 +243,21 @@ export default function UserProfilePage() {
                 : `${profile.firstName} likes you.`}
             </p>
           )}
+
+          {/* The subject requires profiles to show every available field except the
+              email and password, and gender and orientation were both missing. */}
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-4 text-sm">
+            <div>
+              <dt className="text-stone">Gender</dt>
+              <dd className="mt-0.5 font-medium text-ink">{describeGender(profile.gender)}</dd>
+            </div>
+            <div>
+              <dt className="text-stone">Interested in</dt>
+              <dd className="mt-0.5 font-medium text-ink">
+                {describePreference(profile.sexualPreference)}
+              </dd>
+            </div>
+          </dl>
 
           {profile.biography && (
             <p className="max-w-prose text-base leading-relaxed whitespace-pre-line text-ink">
