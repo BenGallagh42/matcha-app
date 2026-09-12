@@ -1,0 +1,200 @@
+/**
+ * Suggested profiles.
+ *
+ * Filters and sort live in the URL rather than in component state, so a refresh
+ * keeps them, the back button steps through them, and a filtered view can be
+ * shared or bookmarked.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CompassIcon } from '@phosphor-icons/react';
+import * as browsingApi from '@/api/browsing.api';
+import { ApiError } from '@/api/client';
+import { useAuth } from '@/context/AuthContext';
+import { useSocket } from '@/context/SocketContext';
+import { BrowseFilters } from '@/components/BrowseFilters';
+import { CandidateCard, CandidateCardSkeleton } from '@/components/CandidateCard';
+import type { BrowsingCandidate, BrowsingFilters, CandidateSortBy, SortOrder } from '@/types/ui.types';
+
+const SORTS: CandidateSortBy[] = ['age', 'distance', 'fame', 'commonTags'];
+
+/** Reads filters out of the query string, ignoring anything malformed. */
+function filtersFromParams(params: URLSearchParams): BrowsingFilters {
+  const number = (key: string): number | undefined => {
+    const raw = params.get(key);
+    if (raw === null || raw.trim() === '') return undefined;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+
+  const sortBy = params.get('sortBy');
+  const order = params.get('order');
+  const tags = params.get('tags');
+
+  return {
+    minAge: number('minAge'),
+    maxAge: number('maxAge'),
+    minFame: number('minFame'),
+    maxFame: number('maxFame'),
+    maxDistance: number('maxDistance'),
+    tags: tags ? tags.split(',').filter(Boolean) : undefined,
+    sortBy: SORTS.includes(sortBy as CandidateSortBy) ? (sortBy as CandidateSortBy) : 'distance',
+    order: order === 'desc' ? 'desc' : ('asc' as SortOrder),
+  };
+}
+
+function paramsFromFilters(filters: BrowsingFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  const set = (key: string, value: number | undefined) => {
+    if (value !== undefined) params.set(key, String(value));
+  };
+
+  set('minAge', filters.minAge);
+  set('maxAge', filters.maxAge);
+  set('minFame', filters.minFame);
+  set('maxFame', filters.maxFame);
+  set('maxDistance', filters.maxDistance);
+  if (filters.tags?.length) params.set('tags', filters.tags.join(','));
+  if (filters.sortBy && filters.sortBy !== 'distance') params.set('sortBy', filters.sortBy);
+  if (filters.order === 'desc') params.set('order', 'desc');
+
+  return params;
+}
+
+export default function BrowsePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const { onlineUserIds } = useSocket();
+  const navigate = useNavigate();
+
+  const [candidates, setCandidates] = useState<BrowsingCandidate[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Derived from the URL, so this is the single source of truth for both the
+  // request and the controls.
+  const filters = filtersFromParams(searchParams);
+  const filtersKey = searchParams.toString();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    browsingApi
+      .getCandidates(filtersFromParams(new URLSearchParams(filtersKey)), controller.signal)
+      .then((rows) => {
+        setCandidates(rows);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+
+        // An incomplete profile is not an error the user can act on here — the
+        // backend refuses candidates until setup is done, so send them there.
+        if (err instanceof ApiError && err.message.startsWith('Profile incomplete')) {
+          navigate('/profile/setup', { replace: true });
+          return;
+        }
+
+        setError(
+          err instanceof Error ? err.message : 'Loading suggestions failed for an unknown reason.'
+        );
+        setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [filtersKey, navigate]);
+
+  const applyFilters = useCallback(
+    (next: BrowsingFilters) => {
+      setSearchParams(paramsFromFilters(next), { replace: true });
+    },
+    [setSearchParams]
+  );
+
+  const myTags = user?.tags ?? [];
+  const hasFilters = filtersKey.length > 0;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="font-display text-3xl font-medium text-ink">Browse</h1>
+        <p className="mt-2 max-w-prose text-sm text-stone">
+          People who match what you are looking for, ranked by how close they are, what you have in
+          common, and their fame rating.
+        </p>
+      </header>
+
+      <BrowseFilters
+        filters={filters}
+        onApply={applyFilters}
+        availableTags={myTags}
+        resultCount={loading ? null : (candidates?.length ?? null)}
+      />
+
+      {loading && (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 8 }, (_, index) => (
+            <li key={index}>
+              <CandidateCardSkeleton featured={index === 0} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!loading && error && (
+        <div role="alert" className="rounded-xl border border-rose/30 bg-rose-soft p-4">
+          <p className="text-sm font-medium text-rose">Suggestions could not be loaded</p>
+          <p className="mt-1 text-sm text-rose/90">{error}</p>
+          <button
+            type="button"
+            onClick={() => setSearchParams(new URLSearchParams(filtersKey), { replace: true })}
+            className="mt-3 min-h-11 rounded-lg bg-rose px-4 text-sm font-medium text-white transition-transform duration-150 active:scale-[0.97]"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && candidates?.length === 0 && (
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-line px-6 py-14 text-center">
+          <CompassIcon size={32} className="text-stone/60" aria-hidden="true" />
+          <p className="mt-4 font-display text-xl text-ink">
+            {hasFilters ? 'Nothing matches those filters' : 'No suggestions yet'}
+          </p>
+          <p className="mt-2 max-w-sm text-sm text-stone">
+            {hasFilters
+              ? 'Try widening the distance or relaxing the age range.'
+              : 'Nobody nearby matches your preferences right now. Adding interests to your profile widens who you see.'}
+          </p>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => applyFilters({ sortBy: filters.sortBy, order: filters.order })}
+              className="mt-5 min-h-11 rounded-lg border border-matcha px-4 text-sm font-medium text-matcha-deep transition-[transform,background-color] duration-150 hover:bg-matcha-soft active:scale-[0.97]"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
+
+      {!loading && !error && candidates && candidates.length > 0 && (
+        <ul className="grid auto-rows-min grid-cols-2 gap-3 sm:grid-cols-4">
+          {candidates.map((candidate, index) => (
+            <li key={candidate.id} className={index === 0 ? 'col-span-2 row-span-2' : undefined}>
+              <CandidateCard
+                candidate={candidate}
+                myTags={myTags}
+                isOnline={onlineUserIds.has(candidate.id) || candidate.isOnline}
+                featured={index === 0}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
