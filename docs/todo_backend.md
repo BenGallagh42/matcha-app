@@ -8,7 +8,7 @@ receiving a message now creates a notification and pushes it over the socket, th
 password validators are wired into the controller, the N+1 loop in `getUserConversations` is gone,
 and the unused `isSearch` parameter has been removed.
 
-Four items left.
+Five items left.
 
 ---
 
@@ -101,7 +101,44 @@ are touching that function anyway.
 
 ---
 
-## 4. A request, not a bug: an endpoint listing existing tags
+## 4. The profile payload drops "I liked them", so a one-sided like is invisible
+
+[profiles.service.ts:90](../backend/src/modules/profiles/profiles.service.ts) computes both
+directions and then only exposes one of them:
+
+```js
+const { viewer_liked_them, they_liked_viewer } = likeRes.rows[0];
+profile.hasLikedViewer = they_liked_viewer;
+profile.isConnected    = viewer_liked_them && they_liked_viewer;   // the AND survives
+// viewer_liked_them is never sent on its own
+```
+
+So from the frontend these two situations are identical:
+
+| Situation | `hasLikedViewer` | `isConnected` |
+| --- | --- | --- |
+| I liked them, they have not liked back | `false` | `false` |
+| Neither of us has liked the other | `false` | `false` |
+
+The subject asks for this directly:
+
+> Users must clearly see if the profile they are viewing has "liked" them or if they are already
+> "connected". They must also have the option to **"unlike"** or disconnect from that profile.
+
+I can offer "disconnect" for a match, because `isConnected` tells me. I cannot reliably offer
+"remove my like" for a like that has not been reciprocated, because after a page reload I have no
+way to know I sent it. Right now the profile page remembers it for the current visit only, which is
+the best the payload allows and is wrong the moment someone refreshes.
+
+Fix is one line — send `viewer_liked_them` as its own field:
+
+```js
+profile.hasLikedTarget = viewer_liked_them;
+```
+
+I will use it as soon as it exists and drop the local workaround.
+
+## 5. A request, not a bug: an endpoint listing existing tags
 
 `GET /api/tags` returning the names already in the `tags` table. One query, no
 parameters.
