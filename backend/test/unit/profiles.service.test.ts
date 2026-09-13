@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import pool from '../../src/config/db';
 import { updateProfile } from '../../src/modules/profiles/profiles.service';
+import { requestPasswordReset } from '../../src/modules/auth/auth.service';
+import * as mailer from '../../src/utils/mailer';
 
 vi.mock('../../src/config/db', () => ({
   default: {
@@ -9,9 +11,9 @@ vi.mock('../../src/config/db', () => ({
   },
 }));
 
-
 vi.mock('../../src/utils/mailer', () => ({
   sendVerificationEmail: vi.fn().mockResolvedValue(true),
+  sendPasswordResetEmail: vi.fn(),
 }));
 
 describe('Profiles Service - Audited Edge Cases', () => {
@@ -65,5 +67,17 @@ describe('Profiles Service - Audited Edge Cases', () => {
     expect(updateUsersCall[1][2]).toBe('new_unique@example.com');
     expect(updateUsersCall[1][3]).toBe(true);
     expect(updateUsersCall[1][4]).toBeDefined();
+  });
+
+  it('should swallow SMTP mailer errors on password reset to prevent account enumeration', async () => {
+    vi.mocked(pool.query)
+      .mockResolvedValueOnce({ rows: [{ id: 42 }] } as any)
+      .mockResolvedValueOnce({ rowCount: 1 } as any);
+
+    vi.mocked(mailer.sendPasswordResetEmail).mockRejectedValueOnce(
+      new Error('SMTP Connection error')
+    );
+
+    await expect(requestPasswordReset('user@example.com')).resolves.not.toThrow();
   });
 });

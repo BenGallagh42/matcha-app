@@ -128,7 +128,11 @@ export async function requestPasswordReset(email: string): Promise<void> {
     [resetToken, expiresAt, userId]
   );
 
-  await sendPasswordResetEmail(email, resetToken);
+  try {
+    await sendPasswordResetEmail(email, resetToken);
+  } catch (err: unknown) {
+    console.error('Failed to send password reset email:', err);
+  }
 }
 
 export async function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
