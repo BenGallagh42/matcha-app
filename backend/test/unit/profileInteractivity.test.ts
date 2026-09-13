@@ -57,7 +57,7 @@ describe('Profile Interactivity (Views & Likes)', () => {
   });
 
   it('should set hasLikedTarget as true when viewer has liked target profile', async () => {
-    // base user query
+    // 1. base user query
     vi.mocked(pool.query).mockResolvedValueOnce({
       rows: [
         {
@@ -77,13 +77,18 @@ describe('Profile Interactivity (Views & Likes)', () => {
       ],
     } as any);
 
-    // tags query
+    // 2. tags query
     vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
 
-    // pictures query
+    // 3. pictures query
     vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
 
-    // mutual like check query
+    // 4. viewer location query (for distance calculation)
+    vi.mocked(pool.query).mockResolvedValueOnce({
+      rows: [{ latitude: '13.7563', longitude: '100.5018' }],
+    } as any);
+
+    // 5. mutual like check query
     vi.mocked(pool.query).mockResolvedValueOnce({
       rows: [{ viewer_liked_them: true, they_liked_viewer: false }],
     } as any);
