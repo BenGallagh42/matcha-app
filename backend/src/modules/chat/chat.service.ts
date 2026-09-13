@@ -116,7 +116,7 @@ export async function getUserConversations(userId: number): Promise<Conversation
         LIMIT 1
       ) AS "avatarUrl",
       lm.content AS "lastMessage",
-      lm.created_at::text AS "lastMessageCreatedAt",
+      lm.created_at AS "lastMessageCreatedAt",
       COALESCE(uc.unread_count, 0)::int AS "unreadCount"
     FROM mutual_matches mm
     JOIN users u ON u.id = mm.match_user_id
@@ -147,7 +147,9 @@ export async function getUserConversations(userId: number): Promise<Conversation
     matchLastName: String(row.matchLastName ?? row.match_last_name ?? row.last_name ?? ''),
     avatarUrl: row.avatarUrl ?? row.avatar_url ?? null,
     lastMessage: row.lastMessage ?? row.last_message ?? null,
-    lastMessageCreatedAt: row.lastMessageCreatedAt ?? row.last_message_created_at ?? null,
+    lastMessageCreatedAt: row.lastMessageCreatedAt
+      ? new Date(row.lastMessageCreatedAt).toISOString()
+      : null,
     unreadCount: Number(row.unreadCount ?? row.unread_count ?? 0)
   }));
 }
