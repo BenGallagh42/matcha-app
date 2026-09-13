@@ -78,15 +78,22 @@ changes the password and invalidates the old one.
       offers.
 - [x] All five events arrive live over the socket.
 
-## 7. Still to do
+## 7. Cross-browser — done
 
-- [ ] **Test in Firefox.** Everything so far has been verified in Chromium only, and the subject
-      names both Firefox and Chrome.
-- [ ] Re-check every page at 375px after the recent layout changes.
+- [x] **Firefox 155.** Scripted pass over all fourteen routes, signed out and signed in: every page
+      renders, the palette resolves (`bg-matcha` → `rgb(91, 127, 62)`), Fraunces loads, login and
+      its redirect work, the native `<dialog>` opens as a true modal and closes on Escape, and the
+      mobile tab bar renders at 375px. **Zero console errors and zero warnings** across the run.
+      Rendering is visually identical to Chromium.
+- [x] Chromium throughout development.
+- [x] 375px re-checked after the footer and profile-field changes.
+
+## 8. Still to do
+
 - [ ] Full pass with `prefers-reduced-motion` on and with the browser's text size increased.
 - [ ] Colour-contrast pass on the palette, particularly `stone` on `paper`.
 
-## 8. Waiting on the backend
+## 9. Waiting on the backend
 
 These are built as far as the API allows and will improve without frontend work once the matching
 items in [todo_backend.md](todo_backend.md) land:
