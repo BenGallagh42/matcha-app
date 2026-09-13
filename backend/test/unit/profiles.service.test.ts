@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import pool from '../../src/config/db';
-import { updateProfile } from '../../src/modules/profiles/profiles.service';
+import { updateProfile, getProfileByUserId } from '../../src/modules/profiles/profiles.service';
 import { requestPasswordReset } from '../../src/modules/auth/auth.service';
 import * as mailer from '../../src/utils/mailer';
 
@@ -70,6 +70,7 @@ describe('Profiles Service - Audited Edge Cases', () => {
   });
 
   it('should swallow SMTP mailer errors on password reset to prevent account enumeration', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(pool.query)
       .mockResolvedValueOnce({ rows: [{ id: 42 }] } as any)
       .mockResolvedValueOnce({ rowCount: 1 } as any);
@@ -79,5 +80,98 @@ describe('Profiles Service - Audited Edge Cases', () => {
     );
 
     await expect(requestPasswordReset('user@example.com')).resolves.not.toThrow();
+    spy.mockRestore();
+  });
+
+  describe('Security - S1 & S2 Privacy Checks', () => {
+    it('should include email, latitude, and longitude when user views their own profile', async () => {
+      // 1. User Query
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [
+          {
+            id: 1,
+            username: 'alice',
+            email: 'alice@example.com',
+            first_name: 'Alice',
+            last_name: 'Wonder',
+            gender: 'female',
+            sexual_preference: 'bisexual',
+            biography: 'Hello',
+            birthdate: '1995-01-01',
+            age: 31,
+            fame_rating: '50.0',
+            latitude: '13.7563',
+            longitude: '100.5018',
+            location_name: 'Bangkok',
+            is_custom_location: false,
+            is_online: true,
+            last_seen: null,
+          },
+        ],
+      } as any);
+
+      // 2. Tags Query
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      // 3. Pictures Query
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      const profile = await getProfileByUserId(1, 1);
+
+      expect(profile?.email).toBe('alice@example.com');
+      expect(profile?.latitude).toBe(13.7563);
+      expect(profile?.longitude).toBe(100.5018);
+      expect(profile?.distance).toBeUndefined();
+    });
+
+    it('should redact email, latitude, and longitude and attach distance when viewing another user profile', async () => {
+      // 1. Target User Query (User ID: 2)
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [
+          {
+            id: 2,
+            username: 'bob',
+            email: 'bob@example.com',
+            first_name: 'Bob',
+            last_name: 'Builder',
+            gender: 'male',
+            sexual_preference: 'female',
+            biography: 'Hi Bob',
+            birthdate: '1990-05-15',
+            age: 36,
+            fame_rating: '40.0',
+            latitude: '13.7367',
+            longitude: '100.5231',
+            location_name: 'Bangkok',
+            is_custom_location: false,
+            is_online: false,
+            last_seen: null,
+          },
+        ],
+      } as any);
+
+      // 2. Tags Query
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      // 3. Pictures Query
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      // 4. Viewer Location Query (User ID: 1)
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ latitude: '13.7563', longitude: '100.5018' }],
+      } as any);
+
+      // 5. Like Status Check Query
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ viewer_liked_them: false, they_liked_viewer: false }],
+      } as any);
+
+      const profile = await getProfileByUserId(2, 1);
+
+      expect(profile?.email).toBeUndefined();
+      expect(profile?.latitude).toBeUndefined();
+      expect(profile?.longitude).toBeUndefined();
+      expect(profile?.distance).toBeGreaterThan(0);
+    });
   });
 });
