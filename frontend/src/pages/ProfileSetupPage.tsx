@@ -18,6 +18,7 @@ import * as profilesApi from '@/api/profiles.api';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { Field, FormError, PrimaryButton, Select, Textarea } from '@/components/form';
+import { validateEmail, validateName } from '@/lib/validation';
 import { TagInput } from '@/components/TagInput';
 import { LocationPicker, type SelectedLocation } from '@/components/LocationPicker';
 import { PhotoManager } from '@/components/PhotoManager';
@@ -48,6 +49,9 @@ export default function ProfileSetupPage() {
   const { user, refreshUser, isProfileComplete } = useAuth();
   const navigate = useNavigate();
 
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
   const [gender, setGender] = useState<Gender | ''>('');
   const [preference, setPreference] = useState<SexualPreference | ''>('');
   const [biography, setBiography] = useState('');
@@ -55,7 +59,7 @@ export default function ProfileSetupPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [location, setLocation] = useState<SelectedLocation | null>(null);
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -63,6 +67,9 @@ export default function ProfileSetupPage() {
   // fix one thing does not mean retyping everything.
   useEffect(() => {
     if (!user) return;
+    setFirstName(user.firstName);
+    setLastName(user.lastName);
+    setEmail(user.email);
     setGender(user.gender ?? '');
     setPreference(user.sexualPreference ?? 'bisexual');
     setBiography(user.biography ?? '');
@@ -94,6 +101,12 @@ export default function ProfileSetupPage() {
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
+    const firstNameError = validateName(firstName, 'First name');
+    if (firstNameError) next.firstName = firstNameError;
+    const lastNameError = validateName(lastName, 'Last name');
+    if (lastNameError) next.lastName = lastNameError;
+    const emailError = validateEmail(email);
+    if (emailError) next.email = emailError;
     if (!gender) next.gender = 'Choose your gender.';
     if (!preference) next.preference = 'Choose who you want to meet.';
     if (!biography.trim()) next.biography = 'Write a line or two about yourself.';
@@ -112,7 +125,9 @@ export default function ProfileSetupPage() {
     const found = validate();
     if (Object.keys(found).length > 0) {
       setErrors(found);
-      const firstId = ['gender', 'preference', 'biography', 'birthdate'].find((id) => found[id]);
+      const firstId = ['firstName', 'lastName', 'email', 'gender', 'preference', 'birthdate', 'biography'].find(
+        (id) => found[id]
+      );
       if (firstId) document.getElementById(firstId)?.focus();
       return;
     }
@@ -125,7 +140,14 @@ export default function ProfileSetupPage() {
 
     setBusy(true);
     try {
+      const emailChanged = email.trim().toLowerCase() !== (user?.email ?? '').toLowerCase();
+
       await profilesApi.updateMyProfile({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        // Only sent when it actually changed: the backend re-verifies on any
+        // email it receives, which would lock the user out of an unchanged one.
+        ...(emailChanged ? { email: email.trim() } : {}),
         gender: gender as Gender,
         sexualPreference: preference as SexualPreference,
         biography: biography.trim(),
@@ -188,6 +210,46 @@ export default function ProfileSetupPage() {
       </section>
 
       <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-6">
+        {/* Subject IV.2: "Users must be able to modify this information at any
+            time, as well as update their last name, first name, and email
+            address." */}
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Field
+            id="firstName"
+            label="First name"
+            value={firstName}
+            onChange={setFirstName}
+            onBlur={() => setErrors((c) => ({ ...c, firstName: validateName(firstName, 'First name') ?? undefined }))}
+            autoComplete="given-name"
+            error={errors.firstName}
+          />
+          <Field
+            id="lastName"
+            label="Last name"
+            value={lastName}
+            onChange={setLastName}
+            onBlur={() => setErrors((c) => ({ ...c, lastName: validateName(lastName, 'Last name') ?? undefined }))}
+            autoComplete="family-name"
+            error={errors.lastName}
+          />
+        </div>
+
+        <Field
+          id="email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          onBlur={() => setErrors((c) => ({ ...c, email: validateEmail(email) ?? undefined }))}
+          autoComplete="email"
+          hint={
+            email.trim().toLowerCase() !== (user?.email ?? '').toLowerCase()
+              ? 'Changing this signs you out until you click the link we send to the new address.'
+              : undefined
+          }
+          error={errors.email}
+        />
+
         <div className="grid gap-6 sm:grid-cols-2">
           <Select
             id="gender"

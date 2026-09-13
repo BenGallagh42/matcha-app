@@ -178,14 +178,58 @@ function Header() {
   );
 }
 
+/**
+ * Links here are deliberately real routes only.
+ *
+ * A footer full of dead "Privacy" and "Careers" links is worse than a short one:
+ * it looks finished while every click is a 404. These four go somewhere.
+ */
+const FOOTER_LINKS: ReadonlyArray<{ to: string; label: string }> = [
+  { to: '/browse', label: 'Browse' },
+  { to: '/search', label: 'Search' },
+  { to: '/chat', label: 'Messages' },
+  { to: '/profile', label: 'Your profile' },
+];
+
 function Footer() {
   return (
     // The extra bottom padding on mobile clears the fixed tab bar, which would
     // otherwise sit on top of this text.
-    <footer className="border-t border-line px-4 pt-6 pb-24 text-sm text-stone md:pb-6">
-      <div className="mx-auto flex max-w-6xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <p>Matcha</p>
-        <p>A 42 School project by Ben Gallagher and Tony.</p>
+    <footer className="mt-auto border-t border-line bg-surface px-4 pt-10 pb-24 md:pb-10">
+      <div className="mx-auto flex max-w-6xl flex-col gap-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="max-w-xs">
+            <p className="font-display text-2xl leading-none font-semibold text-matcha-deep">
+              Matcha
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-stone">
+              Nobody messages you until you both say yes. Matched on shared interests and how close
+              you are.
+            </p>
+          </div>
+
+          <nav aria-label="Footer">
+            <ul className="flex flex-col gap-2 sm:items-end">
+              {FOOTER_LINKS.map(({ to, label }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className="text-sm text-stone underline-offset-4 transition-colors duration-150 hover:text-ink hover:underline"
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-line pt-6 text-xs text-stone sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} Matcha</p>
+          <p>
+            Your exact location is never shown to anyone — only how far away you are.
+          </p>
+        </div>
       </div>
     </footer>
   );
