@@ -11,6 +11,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { SocketProvider } from '@/context/SocketContext';
+import { NotificationsProvider } from '@/context/NotificationsContext';
 import { AppShell } from '@/components/AppShell';
 import { AnonymousOnlyRoute, ProtectedRoute } from '@/components/ProtectedRoute';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -60,6 +61,7 @@ export default function App() {
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <AuthProvider>
           <SocketProvider>
+            <NotificationsProvider>
             <Routes>
               {/* Signed out only. A logged-in user landing here is sent to Browse. */}
               <Route element={<AnonymousOnlyRoute />}>
@@ -141,22 +143,12 @@ export default function App() {
                     </Shell>
                   }
                 />
-                <Route
-                  path="/notifications"
-                  element={
-                    <Shell>
-                      <PlaceholderPage
-                        title="Notifications"
-                        summary="Likes, matches, profile visits and messages."
-                      />
-                    </Shell>
-                  }
-                />
               </Route>
 
               <Route path="/" element={<Navigate to="/browse" replace />} />
               <Route path="*" element={<NotFoundRoute />} />
             </Routes>
+            </NotificationsProvider>
           </SocketProvider>
         </AuthProvider>
       </BrowserRouter>

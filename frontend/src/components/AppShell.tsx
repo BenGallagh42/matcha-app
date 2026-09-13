@@ -23,7 +23,8 @@ import {
 } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import { useAuth } from '@/context/AuthContext';
-import { useSocket } from '@/context/SocketContext';
+import { useNotifications } from '@/context/NotificationsContext';
+import { NotificationBell } from '@/components/NotificationBell';
 
 interface NavItem {
   to: string;
@@ -50,33 +51,9 @@ function Wordmark() {
   );
 }
 
-/** Small dot showing whether the live connection is up. Colour plus text, never colour alone. */
-function ConnectionDot() {
-  const { status } = useSocket();
-
-  const label =
-    status === 'open'
-      ? 'Live updates connected'
-      : status === 'connecting' || status === 'reconnecting'
-        ? 'Reconnecting to live updates'
-        : 'Live updates offline';
-
-  const tone =
-    status === 'open'
-      ? 'bg-matcha'
-      : status === 'connecting' || status === 'reconnecting'
-        ? 'bg-amber-500'
-        : 'bg-stone';
-
-  return (
-    <span className="flex items-center gap-2" title={label}>
-      <span aria-hidden="true" className={`size-2 rounded-full ${tone}`} />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
-
 function DesktopNav() {
+  const { unreadMessages } = useNotifications();
+
   return (
     <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
       {NAV_ITEMS.map(({ to, label, icon: IconComponent }) => (
@@ -94,6 +71,14 @@ function DesktopNav() {
         >
           <IconComponent size={20} weight="regular" aria-hidden="true" />
           {label}
+          {/* The subject requires unread messages to be visible from any page,
+              and the header is on every page. */}
+          {to === '/chat' && unreadMessages > 0 && (
+            <span className="flex min-w-5 items-center justify-center rounded-full bg-rose px-1.5 font-mono text-[11px] tabular-nums text-white">
+              {unreadMessages > 9 ? '9+' : unreadMessages}
+              <span className="sr-only"> unread messages</span>
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -101,6 +86,8 @@ function DesktopNav() {
 }
 
 function MobileTabBar() {
+  const { unreadMessages } = useNotifications();
+
   return (
     <nav
       aria-label="Main"
@@ -122,11 +109,22 @@ function MobileTabBar() {
             >
               {({ isActive }) => (
                 <>
-                  <IconComponent
-                    size={22}
-                    weight={isActive ? 'fill' : 'regular'}
-                    aria-hidden="true"
-                  />
+                  <span className="relative">
+                    <IconComponent
+                      size={22}
+                      weight={isActive ? 'fill' : 'regular'}
+                      aria-hidden="true"
+                    />
+                    {to === '/chat' && unreadMessages > 0 && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-0.5 -right-1 size-2.5 rounded-full border-2 border-surface bg-rose"
+                        />
+                        <span className="sr-only">{unreadMessages} unread messages</span>
+                      </>
+                    )}
+                  </span>
                   {label}
                 </>
               )}
@@ -151,8 +149,8 @@ function Header() {
           <DesktopNav />
         </div>
 
-        <div className="flex items-center gap-3">
-          <ConnectionDot />
+        <div className="flex items-center gap-2">
+          <NotificationBell />
 
           {avatar ? (
             <img
