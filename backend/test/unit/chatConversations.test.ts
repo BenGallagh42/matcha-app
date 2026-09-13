@@ -36,4 +36,14 @@ describe('Chat Conversations & Inbox', () => {
     expect(conversations[0].lastMessage).toBe('Hey there!');
     expect(conversations[0].unreadCount).toBe(3);
   });
+
+  it('should query mutual matches strictly by liker_id to prevent duplicate rows', async () => {
+    vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+    await getUserConversations(1);
+
+    const queryArg = vi.mocked(pool.query).mock.calls[0][0] as string;
+    expect(queryArg).toContain('WHERE l1.liker_id = $1');
+    expect(queryArg).not.toContain('OR l1.liked_id = $1');
+  });
 });

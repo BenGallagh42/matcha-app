@@ -91,20 +91,17 @@ export async function getUserConversations(userId: number): Promise<Conversation
   const query = `
     WITH mutual_matches AS (
       SELECT
-        CASE
-          WHEN l1.liker_id = $1 THEN l1.liked_id
-          ELSE l1.liker_id
-        END AS match_user_id
+        l1.liked_id AS match_user_id
       FROM likes l1
       JOIN likes l2
         ON l1.liker_id = l2.liked_id
        AND l1.liked_id = l2.liker_id
-      WHERE (l1.liker_id = $1 OR l1.liked_id = $1)
+      WHERE l1.liker_id = $1
         AND l1.liker_id != l1.liked_id
         AND NOT EXISTS (
           SELECT 1 FROM blocks b
-          WHERE (b.blocker_id = $1 AND b.blocked_id = CASE WHEN l1.liker_id = $1 THEN l1.liked_id ELSE l1.liker_id END)
-             OR (b.blocker_id = CASE WHEN l1.liker_id = $1 THEN l1.liked_id ELSE l1.liker_id END AND b.blocked_id = $1)
+          WHERE (b.blocker_id = $1 AND b.blocked_id = l1.liked_id)
+             OR (b.blocker_id = l1.liked_id AND b.blocked_id = $1)
         )
     )
     SELECT
