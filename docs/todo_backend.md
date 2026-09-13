@@ -8,9 +8,160 @@ receiving a message now creates a notification and pushes it over the socket, th
 password validators are wired into the controller, the N+1 loop in `getUserConversations` is gone,
 and the unused `isSearch` parameter has been removed.
 
-Eight items left.
+Eight items left, plus six from a security pass over the running stack — those come first, because
+two are serious and one breaks a feature the subject requires. Every security finding was
+reproduced against the live API rather than inferred from reading code, and the command that
+reproduces it is given.
+
+All six are backend fixes: each one is either data the server sends, SQL the server runs, or a
+header the server sets, and none of them can be closed from the browser. The frontend-side findings
+from the same pass are already done — coordinates sent to the third-party geocoder are now rounded,
+and `.env.example` warns about the placeholder `JWT_SECRET`.
 
 ---
+
+# Security
+
+## S1. CRITICAL — any user's email address is handed out with their profile
+
+`GET /api/profiles/:userId` returns the target's `email`.
+
+```
+$ curl -s /api/profiles/12 -H "Authorization: Bearer <any valid token>"
+  username: taylor.schiller_11
+  email: seed_user_11@example.com        <-- should never leave the server
+```
+
+The subject is explicit (IV.5):
+
+> Profiles should display all available information **except for the email address and password**.
+
+The frontend does not display it, which hides the problem rather than fixing it — the data is in
+the response, and any account can read every other user's email with one request. On a dating site
+that links a real identity to sexual orientation and location.
+
+**Fix:** drop `email` in `getProfileByUserId` when `viewerId !== userId`. `/api/profiles/me` keeps
+it, since the owner needs it to edit their own address.
+
+## S2. CRITICAL — exact GPS coordinates are handed out with every profile and candidate
+
+The same response carries raw coordinates at seven decimal places:
+
+```
+  latitude: 13.7535
+  longitude: 100.5202
+```
+
+Seven decimals is roughly centimetre precision. The subject asks for location *"down to their
+neighborhood"*, and the product is built around showing distance, not position. As it stands one
+authenticated request pinpoints a user's home, and reading a few hundred profiles maps where
+everyone lives.
+
+**Fix:** stop sending `latitude`/`longitude` for anyone but the viewer. This affects
+`/api/profiles/:userId`, `/api/browsing/candidates` and `/api/browsing/search`.
+
+**The one item that needs coordinating with me.** The profile page currently computes distance in
+the browser from both sets of coordinates, so removing them silently deletes the distance from that
+page. Add a `distance` field to the profile payload — the browsing endpoints already compute one —
+and I will switch to it in the same change.
+
+## S3. HIGH — reporting a user has never worked
+
+Every report fails:
+
+```
+$ curl -X POST /api/interactions/report/12 -d '{"reason":"fake photos"}'
+{"error":"bind message supplies 2 parameters, but prepared statement \"\" requires 3"}
+```
+
+In `reportUser` ([interactions.service.ts](../backend/src/modules/interactions/interactions.service.ts)):
+
+```js
+await pool.query(
+  `INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3) RETURNING id`,
+  [reporterId, reportedId]        // reason is missing
+);
+```
+
+Three placeholders, two values. The `reports` table has zero rows. "Report a user as a fake
+account" is required by IV.5.
+
+**Worth knowing why the tests missed it:** `interactions.test.ts` mocks `pool.query` wholesale and
+asserts `resolves.not.toThrow()`. A mock accepts any arguments, so a placeholder mismatch is
+invisible to it. That applies to the whole suite — no test executes real SQL, so **no SQL error of
+any kind is catchable today**. The 69 green tests are worth less than they look for anything
+query-shaped.
+
+## S4. HIGH — no rate limiting, so passwords can be brute-forced
+
+Twelve wrong passwords in a row against a real account:
+
+```
+401 401 401 401 401 401 401 401 401 401 401 401
+```
+
+No delay, no lockout, no counter. Registration and the password-reset request are equally
+unthrottled, and the latter is an unmetered email sender.
+
+The password policy is strong, which raises the cost, but an unthrottled endpoint plus a leaked
+password list is a workable attack.
+
+**Fix:** `express-rate-limit` in front of `/api/auth`, tighter on `/login` and
+`/request-password-reset`. Throttling in the browser would be theatre — an attacker uses `curl`.
+
+## S5. MEDIUM — raw Postgres errors reach the client
+
+```
+$ curl -X POST /api/interactions/like/999999
+{"error":"insert or update on table \"likes\" violates foreign key constraint \"likes_liked_id_fkey\""}
+```
+
+Table names, column names and constraint names leak to anyone poking at the API, because
+controllers pass `err.message` straight through. S3 leaks the shape of a prepared statement the
+same way.
+
+**Fix:** map known codes — `23503` to "That user does not exist", `23505` to "Already taken" — and
+fall back to a generic message plus a server-side log. Sanitising these on the frontend instead
+would hide the problem without closing it, and would not help against a direct API call.
+
+## S6. MEDIUM — no security headers
+
+No `helmet`, nothing setting headers by hand, and in particular no
+`X-Content-Type-Options: nosniff` on `/uploads`.
+
+Uploads are filtered on the `Content-Type` the client claims, not on the file's actual bytes, so a
+file containing HTML can be stored as `.png`. Served without `nosniff`, a sniffing browser could
+execute it — stored XSS from an "image".
+
+**Fix:** `helmet()`, and validate uploads by magic bytes rather than the declared MIME type.
+
+## Smaller security notes
+
+- **`parseInt` is lenient with ids.** `/api/profiles/1;DROP TABLE users` returns profile 1 with a
+  `200` rather than a `400`. Not exploitable — the value is parameterised — but a malformed id
+  silently resolving to a different user is worth rejecting.
+- **Logout is client-side only.** A stolen JWT stays valid for its full 24 hours; the frontend can
+  only forget it, not revoke it. Standard for stateless tokens, and only fixable server-side with a
+  blocklist. Worth knowing rather than necessarily doing.
+- **`/uploads` is unauthenticated**, so photo URLs keep working for anyone who has them, including
+  after a block. Filenames use `Math.random`, which is not cryptographically random.
+
+### Checked and clean
+
+Parameterised SQL everywhere — no user value is interpolated into a query string, and a `;DROP
+TABLE` in a URL is defused by `parseInt` before it reaches the database. Passwords are bcrypt at
+cost 10. Every endpoint outside `/api/auth` requires a token. Picture operations check ownership.
+`updateProfile` selects named fields rather than spreading `req.body`, so a user cannot set their
+own `fame_rating` or `is_verified`. Liking, blocking and reporting yourself are all rejected.
+
+A stored XSS payload in a biography comes back from the API verbatim but is escaped by React and
+rendered as plain text — confirmed in the browser, no element created, no script injected. Storing
+it raw is a defence-in-depth gap rather than a live hole, since any non-React consumer would be
+vulnerable.
+
+---
+
+# Correctness and features
 
 ## 1. A failed reset email returns 500, which reveals whether an account exists
 

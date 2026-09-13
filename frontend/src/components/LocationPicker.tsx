@@ -138,6 +138,14 @@ export function LocationPicker({ value, onChange, error }: LocationPickerProps) 
         </p>
       )}
 
+      {/* The subject's own footnote on this points at GDPR consent, and a lookup
+          that leaves our servers is worth saying out loud rather than burying. */}
+      {!value && (
+        <p className="text-xs text-stone/80">
+          Naming a place uses OpenStreetMap. Only a rounded position is sent, never your exact one.
+        </p>
+      )}
+
       <button
         type="button"
         onClick={useMyLocation}

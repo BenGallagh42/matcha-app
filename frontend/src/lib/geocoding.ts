@@ -58,6 +58,20 @@ async function fetchWithTimeout(url: string): Promise<Response> {
 }
 
 /**
+ * How much precision leaves the browser for a third party.
+ *
+ * Three decimals is about 110 metres — enough to name a neighbourhood, which is
+ * all this lookup is for, and all the subject asks for. The user consented to
+ * *this app* knowing where they are; that is not consent for their exact position
+ * to reach OpenStreetMap, so it is rounded before it goes anywhere external.
+ * The unrounded value still goes to our own backend, which needs it for distance.
+ */
+const THIRD_PARTY_DECIMALS = 3;
+
+const coarsen = (value: number): number =>
+  Math.round(value * 10 ** THIRD_PARTY_DECIMALS) / 10 ** THIRD_PARTY_DECIMALS;
+
+/**
  * Coordinates to a readable place name.
  *
  * Returns null rather than throwing: a missing name is cosmetic, the coordinates
@@ -66,9 +80,10 @@ async function fetchWithTimeout(url: string): Promise<Response> {
 export async function reverseGeocode(latitude: number, longitude: number): Promise<string | null> {
   try {
     // zoom=14 asks for roughly neighbourhood granularity, which is the level the
-    // subject wants — not a street address.
+    // subject wants — not a street address. The coordinates are coarsened first,
+    // so the request cannot identify a building even if it is logged.
     const response = await fetchWithTimeout(
-      `${NOMINATIM}/reverse?format=jsonv2&zoom=14&lat=${latitude}&lon=${longitude}`
+      `${NOMINATIM}/reverse?format=jsonv2&zoom=14&lat=${coarsen(latitude)}&lon=${coarsen(longitude)}`
     );
     if (!response.ok) return null;
 
