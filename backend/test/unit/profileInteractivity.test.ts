@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import pool from '../../src/config/db';
-import { getProfileViews, getProfileLikes } from '../../src/modules/profiles/profiles.service';
+import {
+  getProfileViews,
+  getProfileLikes,
+  getProfileByUserId,
+} from '../../src/modules/profiles/profiles.service';
 
 vi.mock('../../src/config/db', () => ({
   default: {
@@ -50,5 +54,45 @@ describe('Profile Interactivity (Views & Likes)', () => {
     const likes = await getProfileLikes(1);
     expect(likes).toHaveLength(1);
     expect(likes[0].username).toBe('alice');
+  });
+
+  it('should set hasLikedTarget as true when viewer has liked target profile', async () => {
+    // base user query
+    vi.mocked(pool.query).mockResolvedValueOnce({
+      rows: [
+        {
+          id: 2,
+          username: 'bob',
+          email: 'bob@example.com',
+          first_name: 'Bob',
+          last_name: 'Smith',
+          fame_rating: '4.5',
+          latitude: null,
+          longitude: null,
+          location_name: null,
+          is_custom_location: false,
+          is_online: true,
+          last_seen: null,
+        },
+      ],
+    } as any);
+
+    // tags query
+    vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+    // pictures query
+    vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+    // mutual like check query
+    vi.mocked(pool.query).mockResolvedValueOnce({
+      rows: [{ viewer_liked_them: true, they_liked_viewer: false }],
+    } as any);
+
+    const profile = await getProfileByUserId(2, 1);
+
+    expect(profile).not.toBeNull();
+    expect(profile?.hasLikedTarget).toBe(true);
+    expect(profile?.hasLikedViewer).toBe(false);
+    expect(profile?.isConnected).toBe(false);
   });
 });

@@ -23,6 +23,7 @@ export interface UserProfileData {
   tags: string[];
   pictures: Array<{ id: number; url: string; isProfilePicture: boolean }>;
   hasLikedViewer?: boolean;
+  hasLikedTarget?: boolean;
   isConnected?: boolean;
 }
 
@@ -95,6 +96,7 @@ export async function getProfileByUserId(
     );
     const { viewer_liked_them, they_liked_viewer } = likeRes.rows[0];
     profile.hasLikedViewer = they_liked_viewer;
+    profile.hasLikedTarget = viewer_liked_them;
     profile.isConnected = viewer_liked_them && they_liked_viewer;
   }
 
