@@ -15,28 +15,12 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { PlusIcon, XIcon } from '@phosphor-icons/react';
+import { SUGGESTED_TAGS, normaliseTag } from '@/lib/tags';
 
-/** The tags the seed creates. Replace with a fetch once GET /api/tags exists. */
-const SUGGESTED_TAGS = [
-  'art',
-  'coding',
-  'coffee',
-  'fitness',
-  'gaming',
-  'music',
-  'photography',
-  'reading',
-  'travel',
-  'vegan',
-];
 
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 50;
 
-/** Matches what the backend does before storing, so what you see is what is saved. */
-function normalise(raw: string): string {
-  return raw.trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, '-');
-}
 
 interface TagInputProps {
   value: string[];
@@ -49,7 +33,7 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
   const [notice, setNotice] = useState<string | null>(null);
 
   function addTag(raw: string) {
-    const tag = normalise(raw);
+    const tag = normaliseTag(raw);
     setNotice(null);
 
     if (!tag) return;

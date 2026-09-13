@@ -24,8 +24,9 @@ import ProfileSetupPage from '@/pages/ProfileSetupPage';
 import BrowsePage from '@/pages/BrowsePage';
 import UserProfilePage from '@/pages/UserProfilePage';
 import ChatPage from '@/pages/ChatPage';
+import SearchPage from '@/pages/SearchPage';
+import MyProfilePage from '@/pages/MyProfilePage';
 import NotFoundPage from '@/pages/NotFoundPage';
-import PlaceholderPage from '@/pages/PlaceholderPage';
 
 /** Wraps a protected page in the header/main/footer shell. */
 function Shell({ children }: { children: React.ReactNode }) {
@@ -101,10 +102,7 @@ export default function App() {
                   path="/search"
                   element={
                     <Shell>
-                      <PlaceholderPage
-                        title="Search"
-                        summary="Filter by age, fame rating, distance and interest tags."
-                      />
+                      <SearchPage />
                     </Shell>
                   }
                 />
@@ -136,10 +134,7 @@ export default function App() {
                   path="/profile"
                   element={
                     <Shell>
-                      <PlaceholderPage
-                        title="Your profile"
-                        summary="Your details, photos, fame rating, and who has viewed or liked you."
-                      />
+                      <MyProfilePage />
                     </Shell>
                   }
                 />
