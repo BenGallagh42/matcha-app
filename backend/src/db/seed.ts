@@ -72,12 +72,18 @@ async function seed() {
         );
       }
 
-      // Add Profile Picture
-      await client.query(
-        `INSERT INTO pictures (user_id, url, is_profile_picture)
-         VALUES ($1, $2, true)`,
-        [userId, `https://picsum.photos/seed/${userId}/400/400`]
-      );
+      // Add 1 to 5 Profile Pictures (first one is designated as profile picture)
+      const photoCount = faker.number.int({ min: 1, max: 5 });
+      for (let p = 0; p < photoCount; p++) {
+        const isProfilePicture = p === 0;
+        const photoUrl = `https://picsum.photos/seed/${userId}-${p + 1}/400/400`;
+
+        await client.query(
+          `INSERT INTO pictures (user_id, url, is_profile_picture)
+           VALUES ($1, $2, $3)`,
+          [userId, photoUrl, isProfilePicture]
+        );
+      }
     }
 
     // 3. Seed Interactions (Views, Likes, Matches, Messages, Blocks, Reports)
