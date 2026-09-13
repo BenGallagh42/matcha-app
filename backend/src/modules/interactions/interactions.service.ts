@@ -113,11 +113,12 @@ export async function reportUser(
 
   const result = await pool.query<{ id: number }>(
     `INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3) RETURNING id`,
-    [reporterId, reportedId]
+    [reporterId, reportedId, reason]
   );
 
   return result.rows[0];
 }
+
 export async function blockUser(blockerId: number, blockedId: number): Promise<void> {
   if (blockerId === blockedId) {
     throw new Error('You cannot block yourself');

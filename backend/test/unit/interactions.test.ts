@@ -41,7 +41,7 @@ describe('Interactions & Moderation System', () => {
   });
 
   describe('likeUser', () => {
-    it('should throw error if user tries to like themselves', async () => {
+    it('should throw error if user tries to like their own profile', async () => {
       await expect(likeUser(1, 1)).rejects.toThrow('You cannot like your own profile');
     });
 
@@ -85,8 +85,8 @@ describe('Interactions & Moderation System', () => {
   });
 
   describe('reportUser', () => {
-    it('should insert a report entry successfully', async () => {
-      vi.mocked(pool.query).mockImplementation(async (queryParam: any) => {
+    it('should insert a report entry with all 3 required query parameters', async () => {
+      vi.mocked(pool.query).mockImplementation(async (queryParam: any, params?: any) => {
         const sql = JSON.stringify(queryParam).toLowerCase();
         if (sql.includes('reports')) {
           return { rows: [{ id: 1 }], rowCount: 1 } as any;
@@ -94,7 +94,15 @@ describe('Interactions & Moderation System', () => {
         return { rows: [{ id: 1, count: '0' }], rowCount: 1 } as any;
       });
 
-      await expect(reportUser(1, 2, 'Spam profile')).resolves.not.toThrow();
+      const res = await reportUser(1, 2, 'Spam profile');
+      expect(res).toEqual({ id: 1 });
+
+      // S3 Fix Verification: Check pool.query was called with all 3 values ($1, $2, $3)
+      const reportCall = vi.mocked(pool.query).mock.calls.find((call) =>
+        String(call[0]).includes('reports')
+      );
+      expect(reportCall).toBeDefined();
+      expect(reportCall![1]).toEqual([1, 2, 'Spam profile']);
     });
 
     it('should throw error if attempting to report oneself', async () => {
