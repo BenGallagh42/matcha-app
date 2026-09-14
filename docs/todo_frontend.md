@@ -95,13 +95,15 @@ changes the password and invalidates the old one.
 
 ## 9. Waiting on the backend
 
-These are built as far as the API allows and will improve without frontend work once the matching
-items in [todo_backend.md](todo_backend.md) land:
+Four of the items listed here have landed and are wired up: the profile payload sends
+`hasLikedTarget`, so removing a one-sided like now survives a reload; `GET /api/tags` feeds the
+suggestions instead of a hardcoded copy of the seed; conversations are no longer duplicated; and the
+seed gives profiles up to five photos, so the gallery is exercisable while browsing rather than only
+by hand.
 
-- **Removing a one-sided like** survives only the current visit, because the profile payload never
-  says "I liked them" (backend item 4).
-- **Tag suggestions** come from a hardcoded copy of the seed rather than real tags (backend item 8).
-- **Duplicate conversations** and **two timestamp formats** are worked around in the API layer
-  (backend items 6 and 7); both filters become no-ops once fixed.
-- **The gallery** is only exercisable by hand, since every seeded profile has one photo
-  (backend item 5).
+What is left:
+
+- **Two timestamp formats** are still normalised in the API layer. The mismatch moved rather than
+  closed — the conversation list is ISO now, the message routes are bare (backend item 7). The
+  workaround stays until both agree.
+- **The duplicate-conversation filter** in `chat.api.ts` is now a no-op, kept as a cheap guard.
