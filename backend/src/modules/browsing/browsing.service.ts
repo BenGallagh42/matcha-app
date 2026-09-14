@@ -30,8 +30,6 @@ export interface BrowsingCandidate {
   sexual_preference: string;
   biography: string;
   fame_rating: number;
-  latitude: number;
-  longitude: number;
   birthdate: string | null;
   age: number | null;
   avatar_url: string | null;
@@ -267,10 +265,9 @@ export async function getBrowsingCandidates(
         fame_rating: parsedFame,
       });
 
+      const { latitude: _lat, longitude: _lng, ...rest } = candidate;
       return {
-        ...candidate,
-        latitude: parsedLat,
-        longitude: parsedLng,
+        ...rest,
         fame_rating: parsedFame,
         distance,
         matchScore,

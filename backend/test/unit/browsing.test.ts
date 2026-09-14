@@ -111,6 +111,8 @@ describe('Browsing & Discovery Domain', () => {
       const candidates = await getBrowsingCandidates(1);
       expect(candidates).toHaveLength(1);
       expect(candidates[0].username).toBe('bob');
+      expect(candidates[0]).not.toHaveProperty('latitude');
+      expect(candidates[0]).not.toHaveProperty('longitude');
       expect(candidates[0].distance).toBeGreaterThan(0);
       expect(candidates[0].common_tags_count).toBe(2);
       expect(candidates[0].matchScore).toBeGreaterThan(0);
