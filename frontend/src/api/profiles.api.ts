@@ -5,6 +5,7 @@ import type {
   AddPictureResponse,
   InteractionUserSummary,
   MessageResponse,
+  OwnProfile,
   Profile,
   UpdateProfilePayload,
   UpdateProfileResponse,
@@ -16,8 +17,8 @@ import type {
  * The backend answers 200 with a null body if the user row has vanished, so this
  * is typed as nullable rather than pretending it always resolves.
  */
-export function getMyProfile(signal?: AbortSignal): Promise<Profile | null> {
-  return api.get<Profile | null>('/api/profiles/me', undefined, signal);
+export function getMyProfile(signal?: AbortSignal): Promise<OwnProfile | null> {
+  return api.get<OwnProfile | null>('/api/profiles/me', undefined, signal);
 }
 
 /**

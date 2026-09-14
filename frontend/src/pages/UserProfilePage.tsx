@@ -24,7 +24,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { PhotoGallery } from '@/components/PhotoGallery';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { distanceKm, formatDistance } from '@/lib/distance';
+import { formatDistance } from '@/lib/distance';
 import { formatLastSeen } from '@/lib/time';
 import type { Profile } from '@/types/ui.types';
 
@@ -166,22 +166,20 @@ export default function UserProfilePage() {
   const isOnline = onlineUserIds.has(profile.userId) || profile.isOnline;
   const iHaveAvatar = me?.pictures.some((picture) => picture.isProfilePicture) ?? false;
 
-  // The payload gives `hasLikedViewer` (they liked me) and `isConnected` (both
-  // directions), but not "I liked them" on its own — the backend computes it and
-  // then only exposes the AND. So a one-sided like I sent is indistinguishable
-  // from no like at all after a reload, and the only honest thing to do is track
-  // it for this visit and ask for the field. Raised in docs/todo_backend.md.
+  // The backend now sends `hasLikedTarget`, so a one-sided like survives a reload
+  // and the visit-scoped workaround is gone. `likeSentThisVisit` remains only to
+  // reflect a like made just now, since nothing is re-fetched after the action.
   const theyLikeMe = profile.hasLikedViewer ?? false;
   const connected = profile.isConnected ?? false;
-  const iLikeThem = connected || likeSentThisVisit;
+  const iLikeThem = connected || (profile.hasLikedTarget ?? false) || likeSentThisVisit;
 
   const myTags = new Set(me?.tags ?? []);
   const shared = profile.tags.filter((tag) => myTags.has(tag));
 
-  const distance =
-    me?.latitude != null && me.longitude != null && profile.latitude != null && profile.longitude != null
-      ? distanceKm(me.latitude, me.longitude, profile.latitude, profile.longitude)
-      : null;
+  // Computed server-side and sent as `distance`. The browser cannot work it out
+  // any more, and should not: other people's coordinates are no longer sent, which
+  // is the point.
+  const distance = profile.distance ?? null;
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-8">

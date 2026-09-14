@@ -1,10 +1,8 @@
 /**
- * The interest tags offered as suggestions.
+ * Fallback suggestions.
  *
- * Hardcoded from the seed because there is no endpoint listing the tags that
- * actually exist (asked for in docs/todo_backend.md). Kept in one place so that
- * when `GET /api/tags` lands, the profile form and the search filter both start
- * using real data by changing a single file.
+ * Real tags now come from `GET /api/tags`; this list is only used if that request
+ * fails, so the tag field is never left with nothing to offer.
  *
  * Suggestions matter more than they look: the backend counts shared tags by
  * joining on tag id, and shared tag count is one of the three things matches are

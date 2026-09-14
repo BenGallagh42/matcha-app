@@ -22,12 +22,17 @@ const flip = (order: SortOrder): SortOrder => (order === 'asc' ? 'desc' : 'asc')
  * natural order, and the reverse toggle flips that.
  */
 const SORT_OPTIONS: ReadonlyArray<{
-  value: CandidateSortBy;
+  value: CandidateSortBy | 'best';
   label: string;
   /** Reading of the flipped direction, used to label the reverse toggle honestly. */
   reversedLabel: string;
   naturalOrder: SortOrder;
 }> = [
+  // 'best' is not a server sort. It means "send no sortBy at all", which is what
+  // makes the backend fall back to its own relevance score — 45% distance,
+  // 35% shared tags, 20% fame. Passing sortBy=distance instead, as this did
+  // before, silently overrode that ranking on every request.
+  { value: 'best', label: 'Best match', reversedLabel: 'Worst match', naturalOrder: 'desc' },
   { value: 'distance', label: 'Closest', reversedLabel: 'Furthest', naturalOrder: 'asc' },
   { value: 'commonTags', label: 'Most in common', reversedLabel: 'Least in common', naturalOrder: 'desc' },
   { value: 'fame', label: 'Highest fame', reversedLabel: 'Lowest fame', naturalOrder: 'desc' },
@@ -35,7 +40,8 @@ const SORT_OPTIONS: ReadonlyArray<{
 ];
 
 function sortOption(value: CandidateSortBy | undefined) {
-  return SORT_OPTIONS.find((option) => option.value === (value ?? 'distance')) ?? SORT_OPTIONS[0];
+  // No sortBy means the server's own relevance ranking.
+  return SORT_OPTIONS.find((option) => option.value === (value ?? 'best')) ?? SORT_OPTIONS[0];
 }
 
 interface BrowseFiltersProps {
@@ -123,11 +129,17 @@ export function BrowseFilters({
         </label>
         <select
           id="sort-by"
-          value={filters.sortBy ?? 'distance'}
+          value={filters.sortBy ?? 'best'}
           onChange={(event) => {
-            const chosen = sortOption(event.target.value as CandidateSortBy);
+            const value = event.target.value;
+            if (value === 'best') {
+              // Drop both, so the request carries no sort and the server ranks.
+              onApply({ ...filters, sortBy: undefined, order: undefined });
+              return;
+            }
+            const chosen = sortOption(value as CandidateSortBy);
             // Carry the natural direction with the choice, so the label stays true.
-            onApply({ ...filters, sortBy: chosen.value, order: chosen.naturalOrder });
+            onApply({ ...filters, sortBy: chosen.value as CandidateSortBy, order: chosen.naturalOrder });
           }}
           className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-stone/50"
         >
@@ -138,6 +150,7 @@ export function BrowseFilters({
           ))}
         </select>
 
+        {filters.sortBy !== undefined && (
         <button
           type="button"
           aria-pressed={reversed}
@@ -158,6 +171,7 @@ export function BrowseFilters({
           {/* Says what pressing it gives you, not an abstract direction. */}
           {reversed ? current.label : current.reversedLabel} first
         </button>
+        )}
 
         <button
           type="button"

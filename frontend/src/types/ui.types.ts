@@ -97,7 +97,8 @@ export interface Picture {
 export interface Profile {
   userId: number;
   username: string;
-  email: string;
+  /** Only present on your own profile — the server withholds other people's. */
+  email?: string;
   firstName: string;
   lastName: string;
   gender: Gender | null;
@@ -108,8 +109,11 @@ export interface Profile {
   /** Computed server-side from birthdate. Null when birthdate is unset. */
   age: number | null;
   fameRating: number;
-  latitude: number | null;
-  longitude: number | null;
+  /** Only on your own profile. Other people's coordinates are never sent. */
+  latitude?: number | null;
+  longitude?: number | null;
+  /** Kilometres from you, computed server-side. Only on someone else's profile. */
+  distance?: number | null;
   /** Human-readable place name, e.g. "Bangkok, Thailand". */
   locationName: string | null;
   isCustomLocation: boolean;
@@ -118,10 +122,25 @@ export interface Profile {
   lastSeen: string | null;
   tags: string[];
   pictures: Picture[];
-  /** Only present when viewing someone else's profile. */
+  /** Only present when viewing someone else's profile. True = they liked you. */
   hasLikedViewer?: boolean;
+  /** Only present when viewing someone else's profile. True = you liked them. */
+  hasLikedTarget?: boolean;
   /** Only present when viewing someone else's profile. True = mutual match. */
   isConnected?: boolean;
+}
+
+/**
+ * Your own profile.
+ *
+ * Same shape, except the server includes the three things it withholds from
+ * everyone else. Separating the two stops the compiler accepting
+ * `someoneElse.email`, which is exactly the leak that was just closed.
+ */
+export interface OwnProfile extends Profile {
+  email: string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface UpdateProfilePayload {
@@ -162,6 +181,12 @@ export interface InteractionUserSummary {
   timestamp: string;
 }
 
+/** Row from GET /api/tags. */
+export interface Tag {
+  id: number;
+  name: string;
+}
+
 /* ------------------------------------------------------------------ *
  * Browsing & search
  * ------------------------------------------------------------------ */
@@ -188,6 +213,7 @@ export interface WireBrowsingCandidate {
   common_tags_count: number;
   /** Computed in JS server-side, so always a real number. */
   distance: number;
+  matchScore?: number;
 }
 
 /** Normalised candidate the app works with. */
@@ -211,6 +237,8 @@ export interface BrowsingCandidate {
   commonTagsCount: number;
   /** Kilometres from the current user. */
   distance: number;
+  /** Server-computed relevance: 45% distance, 35% shared tags, 20% fame. */
+  matchScore?: number;
 }
 
 export type CandidateSortBy = 'age' | 'distance' | 'fame' | 'commonTags';

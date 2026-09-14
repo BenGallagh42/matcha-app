@@ -12,7 +12,7 @@ import * as authApi from '@/api/auth.api';
 import * as profilesApi from '@/api/profiles.api';
 import { ApiError, setUnauthorizedHandler } from '@/api/client';
 import { clearToken, getToken, setToken } from '@/api/token';
-import type { LoginPayload, Profile, RegisterPayload } from '@/types/ui.types';
+import type { LoginPayload, OwnProfile, RegisterPayload } from '@/types/ui.types';
 
 /**
  * 'loading' matters: on a page refresh we hold a token but don't yet know if it's
@@ -23,7 +23,7 @@ export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
 interface AuthContextValue {
   status: AuthStatus;
-  user: Profile | null;
+  user: OwnProfile | null;
   isAuthenticated: boolean;
   /** False until the profile has everything the backend needs to allow browsing. */
   isProfileComplete: boolean;
@@ -42,7 +42,7 @@ interface AuthContextValue {
  * Note birthdate is NOT part of it — the backend doesn't require it either, even
  * though age filtering needs it.
  */
-export function isProfileComplete(profile: Profile | null): boolean {
+export function isProfileComplete(profile: OwnProfile | null): boolean {
   if (!profile) return false;
   if (!profile.gender || !profile.sexualPreference || !profile.biography) return false;
   if (profile.latitude === null || profile.longitude === null) return false;
@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Start in 'loading' only if there's a token worth checking. With no token we
   // already know the answer, so we skip straight to 'anonymous' and never flash.
   const [status, setStatus] = useState<AuthStatus>(() => (getToken() ? 'loading' : 'anonymous'));
-  const [user, setUser] = useState<Profile | null>(null);
+  const [user, setUser] = useState<OwnProfile | null>(null);
 
   const logout = useCallback(() => {
     clearToken();

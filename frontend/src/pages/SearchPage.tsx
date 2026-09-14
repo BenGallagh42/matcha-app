@@ -46,8 +46,9 @@ function filtersFromParams(params: URLSearchParams): BrowsingFilters {
     maxFame: number('maxFame'),
     maxDistance: number('maxDistance'),
     tags: tags ? tags.split(',').filter(Boolean) : undefined,
-    sortBy: SORTS.includes(sortBy as CandidateSortBy) ? (sortBy as CandidateSortBy) : 'distance',
-    order: params.get('order') === 'desc' ? 'desc' : ('asc' as SortOrder),
+    // Absent means "let the server rank by its own match score" — not distance.
+    sortBy: SORTS.includes(sortBy as CandidateSortBy) ? (sortBy as CandidateSortBy) : undefined,
+    order: sortBy ? (params.get('order') === 'desc' ? 'desc' : ('asc' as SortOrder)) : undefined,
   };
 }
 
@@ -63,7 +64,7 @@ function paramsFromFilters(filters: BrowsingFilters): URLSearchParams {
   set('maxFame', filters.maxFame);
   set('maxDistance', filters.maxDistance);
   if (filters.tags?.length) params.set('tags', filters.tags.join(','));
-  if (filters.sortBy && filters.sortBy !== 'distance') params.set('sortBy', filters.sortBy);
+  if (filters.sortBy) params.set('sortBy', filters.sortBy);
   if (filters.order === 'desc') params.set('order', 'desc');
 
   return params;

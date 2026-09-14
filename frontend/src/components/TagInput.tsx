@@ -12,10 +12,11 @@
  * docs/todo_backend.md), so the seeded set is offered until there is one.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { PlusIcon, XIcon } from '@phosphor-icons/react';
 import { SUGGESTED_TAGS, normaliseTag } from '@/lib/tags';
+import { getTags } from '@/api/tags.api';
 
 
 const MAX_TAGS = 10;
@@ -31,6 +32,22 @@ interface TagInputProps {
 export function TagInput({ value, onChange, error }: TagInputProps) {
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  // Real tags, so a tag someone else invented can be reused rather than retyped.
+  // Falls back to the seeded list if the request fails; suggestions are an aid,
+  // never a blocker.
+  const [suggestions, setSuggestions] = useState<string[]>([...SUGGESTED_TAGS]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getTags(controller.signal)
+      .then((tags) => {
+        if (tags.length > 0) setSuggestions(tags);
+      })
+      .catch(() => {
+        /* keep the fallback */
+      });
+    return () => controller.abort();
+  }, []);
 
   function addTag(raw: string) {
     const tag = normaliseTag(raw);
@@ -73,7 +90,7 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
     }
   }
 
-  const unusedSuggestions = SUGGESTED_TAGS.filter((tag) => !value.includes(tag));
+  const unusedSuggestions = suggestions.filter((tag) => !value.includes(tag));
 
   return (
     <div className="flex flex-col gap-2">
