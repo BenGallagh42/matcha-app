@@ -1,19 +1,7 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
+import { parseParamId } from '../../utils/parseParamId.util';
 import * as interactionsService from './interactions.service';
-
-function parseParamId(param: unknown): number {
-  if (typeof param === 'number') {
-    return param;
-  }
-  if (typeof param === 'string') {
-    return parseInt(param, 10);
-  }
-  if (Array.isArray(param) && param.length > 0 && typeof param[0] === 'string') {
-    return parseInt(param[0], 10);
-  }
-  return NaN;
-}
 
 export async function handleLikeUser(req: AuthenticatedRequest, res: Response): Promise<void> {
   const likerId = req.user!.userId;

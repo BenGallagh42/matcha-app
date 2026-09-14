@@ -1,22 +1,10 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
+import { validateUploadedImage } from '../../utils/fileSignature.util';
+import { parseParamId } from '../../utils/parseParamId.util';
 import * as profilesService from './profiles.service';
 import * as picturesService from './pictures.service';
 import * as interactionsService from '../interactions/interactions.service';
-import { validateUploadedImage } from '../../utils/fileSignature.util';
-
-function parseParamId(param: unknown): number {
-  if (typeof param === 'number') {
-    return param;
-  }
-  if (typeof param === 'string') {
-    return parseInt(param, 10);
-  }
-  if (Array.isArray(param) && param.length > 0 && typeof param[0] === 'string') {
-    return parseInt(param[0], 10);
-  }
-  return NaN;
-}
 
 export async function handleGetMyProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user!.userId;

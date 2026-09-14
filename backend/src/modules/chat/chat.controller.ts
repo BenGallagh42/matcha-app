@@ -1,16 +1,12 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../../middleware/auth.middleware';
+import { parseParamId } from '../../utils/parseParamId.util';
 import * as chatService from './chat.service';
 
 export async function handleGetChatHistory(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user!.userId;
 
-  let rawParam = req.params.userId;
-  if (Array.isArray(rawParam)) {
-    rawParam = rawParam[0];
-  }
-
-  const otherUserId = parseInt(rawParam, 10);
+  const otherUserId = parseParamId(req.params.userId);
   if (isNaN(otherUserId)) {
     res.status(400).json({ error: 'Invalid user ID' });
     return;
