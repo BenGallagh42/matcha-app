@@ -13,6 +13,7 @@ import * as chatGatewayModule from '../../src/modules/chat/chat.gateway';
 import { errorHandler } from '../../src/middleware/errorHandler.middleware';
 import { imageFileFilter } from '../../src/middleware/upload.middleware';
 import { validateUploadedImage } from '../../src/utils/fileSignature.util';
+import { uploadMiddleware } from '../../src/middleware/upload.middleware';
 
 vi.mock('../../src/config/db', () => ({
   default: {
@@ -123,8 +124,8 @@ describe('System, Chat, Security & Integration Suite', () => {
     });
   });
 
-  describe('Security Integration & Middleware Audit (S4, S5, S6)', () => {
-    it('checks that Helmet middleware is attached to the app and sets security headers (S6)', () => {
+  describe('Security Integration & Middleware Audit', () => {
+    it('checks that Helmet middleware is attached to the app and sets security headers', () => {
       const appStack: any[] = (app as any)._router?.stack ?? (app as any).router?.stack ?? [];
       expect(appStack.length).toBeGreaterThan(0);
 
@@ -151,7 +152,7 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(resHeaders['x-dns-prefetch-control']).toBe('off');
     });
 
-    it('checks that rate limiting middleware is attached to auth route handlers (S4)', () => {
+    it('checks that rate limiting middleware is attached to auth route handlers', () => {
       const loginRoute: any = authRoutes.stack.find((layer: any) => layer.route?.path === '/login');
       expect(loginRoute).toBeDefined();
 
@@ -169,7 +170,7 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(res.status).toHaveBeenCalledWith(400);
     });
 
-    it('checks that Postgres error codes 23503 and 23505 are sanitized (S5)', () => {
+    it('checks that Postgres error codes 23503 and 23505 are sanitized', () => {
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
       const next = vi.fn() as unknown as NextFunction;
@@ -193,7 +194,7 @@ describe('System, Chat, Security & Integration Suite', () => {
       spy.mockRestore();
     });
 
-    it('maps Profile incomplete to 403 (S5)', () => {
+    it('maps Profile incomplete to 403', () => {
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
       const next = vi.fn() as unknown as NextFunction;
@@ -202,7 +203,7 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(res.status).toHaveBeenCalledWith(403);
     });
 
-    it('maps Chat restricted to 403 (S5)', () => {
+    it('maps Chat restricted to 403', () => {
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
       const next = vi.fn() as unknown as NextFunction;
@@ -211,7 +212,7 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(res.status).toHaveBeenCalledWith(403);
     });
 
-    it('does not leak unknown pg error messages on 500 (S5)', () => {
+    it('does not leak unknown pg error messages on 500', () => {
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
@@ -223,29 +224,29 @@ describe('System, Chat, Security & Integration Suite', () => {
       spy.mockRestore();
     });
 
-    it('maps self-action guard errors to 400 (S5)', () => {
+    it('maps self-action guard errors to 400', () => {
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
       const next = vi.fn() as unknown as NextFunction;
-    
+
       errorHandler(new Error('You cannot like your own profile'), req, res, next);
       expect(res.status).toHaveBeenCalledWith(400);
     });
-    
+
     it('maps email-in-use to 409 (S5)', () => {
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
       const next = vi.fn() as unknown as NextFunction;
-    
+
       errorHandler(new Error('Email address is already in use by another account.'), req, res, next);
       expect(res.status).toHaveBeenCalledWith(409);
     });
-    
-    it('maps unauthorized picture access to 404 (S5)', () => {
+
+    it('maps unauthorized picture access to 404', () => {
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
       const next = vi.fn() as unknown as NextFunction;
-    
+
       errorHandler(new Error('Picture not found or unauthorized'), req, res, next);
       expect(res.status).toHaveBeenCalledWith(404);
     });
@@ -265,7 +266,55 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(cb).toHaveBeenCalledWith(expect.any(Error));
     });
 
-    it('rejects a file whose bytes do not match the declared image MIME (S6 magic-byte check)', async () => {
+    it('generates cryptographically secure non-predictable filenames', () => {
+      const storage = (uploadMiddleware as any).storage;
+      const req = {} as Request;
+      const file = { mimetype: 'image/png' } as Express.Multer.File;
+      const cb = vi.fn();
+
+      storage.getFilename(req, file, cb);
+
+      expect(cb).toHaveBeenCalled();
+      const generatedFilename = cb.mock.calls[0][1];
+
+      // Verifies 32-character hex hash from crypto.randomBytes(16)
+      expect(generatedFilename).toMatch(/^[a-f0-9]{32}\.png$/i);
+      // Ensures old Math.random() pattern (e.g. 1718293-8472918.png) is NOT used
+      expect(generatedFilename).not.toMatch(/^\d+-\d+\.png$/);
+    });
+
+    it('checks that static /uploads route handles non-existent files cleanly with 404', () => {
+      const req = {
+        method: 'GET',
+        url: '/uploads/nonexistent-image.png',
+        headers: {},
+      } as Request;
+
+      let statusCode = 200;
+      let jsonPayload: any = null;
+
+      const res = {
+        status(code: number) {
+          statusCode = code;
+          return this;
+        },
+        json(payload: any) {
+          jsonPayload = payload;
+          return this;
+        },
+      } as Response;
+
+      // Test ENOENT / static file 404 handling directly in errorHandler
+      const enoentError = new Error('ENOENT: no such file or directory');
+      (enoentError as any).code = 'ENOENT';
+
+      errorHandler(enoentError, req, res, vi.fn() as unknown as NextFunction);
+
+      expect(statusCode).toBe(404);
+      expect(jsonPayload).toEqual({ error: 'File or resource not found' });
+    });
+
+    it('rejects a file whose bytes do not match the declared image MIME', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'matcha-test-'));
       const fake = join(dir, 'evil.png');
       writeFileSync(fake, '<html><script>alert(1)</script></html>');
@@ -275,7 +324,7 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(existsSync(fake)).toBe(false); // unlinked on failure
     });
 
-    it('accepts a file whose bytes match the declared image MIME (S6 magic-byte check)', async () => {
+    it('accepts a file whose bytes match the declared image MIME', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'matcha-test-'));
       const real = join(dir, 'real.png');
       writeFileSync(real, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]));
@@ -288,4 +337,3 @@ describe('System, Chat, Security & Integration Suite', () => {
     });
   });
 });
-
