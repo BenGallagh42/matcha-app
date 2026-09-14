@@ -80,6 +80,19 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(history).toHaveLength(1);
       expect(history[0].content).toBe('Hey!');
     });
+
+    it('checks that chat history query avoids text timestamp cast', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: 10 }] } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      await getChatHistory(1, 2);
+
+      const allSql = vi.mocked(pool.query).mock.calls
+        .map((c) => c[0] as string)
+        .join('\n');
+      expect(allSql).not.toContain('created_at::text');
+    });
   });
 
   describe('Notifications & WebSockets', () => {
