@@ -163,9 +163,9 @@ export async function getBrowsingCandidates(
            ARRAY(SELECT t.name FROM tags t JOIN profile_tags pt ON t.id = pt.tag_id WHERE pt.user_id = u.id) as tags,
            (
              SELECT COUNT(*)::int
-             FROM profile_tags pt1
-             JOIN profile_tags pt2 ON pt1.tag_id = pt2.tag_id
-             WHERE pt1.user_id = $1 AND pt2.user_id = u.id
+             FROM profile_tags
+             WHERE user_id = u.id
+               AND tag_id IN (SELECT tag_id FROM profile_tags WHERE user_id = $1)
            ) as common_tags_count
     FROM users u
     JOIN profiles p ON u.id = p.user_id
