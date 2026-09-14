@@ -9,34 +9,36 @@ import interactionsRoutes from './modules/interactions/interactions.routes';
 import chatRoutes from './modules/chat/chat.routes';
 import notificationsRoutes from './modules/notifications/notifications.routes';
 import { errorHandler } from './middleware/errorHandler.middleware';
+import tagsRouter from './routes/tags.routes';
 
 export const app = express();
 
-// Global middleware
+// Handle global middleware configuration
 app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve uploaded profile pictures
+// Handle serving uploaded profile pictures statically
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
-// Health check endpoint
+// Handle health check endpoint requests
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
 
-// Mounted Module Routes
+// Handle mounting feature module routes
 app.use('/api/auth', authRoutes);
 app.use('/api/profiles', profilesRoutes);
 app.use('/api/browsing', browsingRoutes);
 app.use('/api/interactions', interactionsRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/notifications', notificationsRoutes);
+app.use('/api/tags', tagsRouter);
 
-// 404 handler for unmatched routes
+// Handle unmatched routes with a 404 response
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
 
-// Centralized error handler (must be last)
+// Handle centralized application errors (must be last)
 app.use(errorHandler);

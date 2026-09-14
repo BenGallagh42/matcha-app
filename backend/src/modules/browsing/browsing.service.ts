@@ -38,6 +38,7 @@ export interface BrowsingCandidate {
   tags: string[];
   common_tags_count: number;
   distance: number;
+  matchScore?: number;
 }
 
 export interface BrowsingFilters {
@@ -61,6 +62,35 @@ interface UserProfileCheckRow {
   avatar_count: string;
 }
 
+// handles calculating the composite recommendation match score for a candidate
+export function calculateMatchScore(candidate: {
+  distance: number;
+  common_tags_count: number;
+  fame_rating: number;
+}): number {
+  // handles distance score (0 - 100): exponential decay prioritizing nearby profiles
+  const distanceScore = Math.max(0, 100 * Math.exp(-candidate.distance / 25));
+
+  // handles shared tags score (0 - 100): 25 points per shared tag, capped at 4+ tags
+  const tagScore = Math.min(100, candidate.common_tags_count * 25);
+
+  // handles fame rating score (0 - 100): normalized fame scale
+  const fameScore = Math.min(100, Math.max(0, candidate.fame_rating));
+
+  // handles component weight distribution: 45% Distance, 35% Shared Tags, 20% Fame Rating
+  const WEIGHT_DISTANCE = 0.45;
+  const WEIGHT_TAGS = 0.35;
+  const WEIGHT_FAME = 0.20;
+
+  return (
+    distanceScore * WEIGHT_DISTANCE +
+    tagScore * WEIGHT_TAGS +
+    fameScore * WEIGHT_FAME
+  );
+}
+// check docs/algo.md for more details
+
+// handles verifying if a user profile is complete enough for discovery browsing
 export async function isProfileComplete(userId: number): Promise<boolean> {
   const result = await pool.query<UserProfileCheckRow>(
     `SELECT p.gender, p.sexual_preference, p.biography, p.latitude, p.longitude, p.fame_rating,
@@ -92,6 +122,7 @@ export async function isProfileComplete(userId: number): Promise<boolean> {
   return true;
 }
 
+// handles fetching and filtering eligible discovery candidates for the user
 export async function getBrowsingCandidates(
   userId: number,
   filters: BrowsingFilters = {}
@@ -152,7 +183,7 @@ export async function getBrowsingCandidates(
 
   const params: (string | number | string[])[] = [userId];
 
-  // Apply Two-Way Orientation Matching
+  // handles two-way orientation and preference matching
   query += `
     AND (
       CASE
@@ -174,7 +205,7 @@ export async function getBrowsingCandidates(
     currentUser.gender || 'other'
   );
 
-  // Age Filtering
+  // handles optional age range filtering
   if (filters.minAge) {
     params.push(Number(filters.minAge));
     query += ` AND EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)) >= $${params.length}`;
@@ -184,7 +215,7 @@ export async function getBrowsingCandidates(
     query += ` AND EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)) <= $${params.length}`;
   }
 
-  // Fame Rating Filtering
+  // handles optional fame rating filtering
   if (filters.minFame) {
     params.push(Number(filters.minFame));
     query += ` AND p.fame_rating >= $${params.length}`;
@@ -194,7 +225,7 @@ export async function getBrowsingCandidates(
     query += ` AND p.fame_rating <= $${params.length}`;
   }
 
-  // Tag Filtering
+  // handles optional tag criteria filtering
   if (filters.tags) {
     const filterTags = Array.isArray(filters.tags)
       ? filters.tags
@@ -216,6 +247,7 @@ export async function getBrowsingCandidates(
     maxDistance = Number(filters.maxDistance);
   }
 
+  // handles mapping raw rows to candidates, computing distance and match score
   let candidates = candidateRes.rows
     .map((candidate: CandidateRow): BrowsingCandidate => {
       const parsedLat = parseFloat(String(candidate.latitude));
@@ -229,37 +261,47 @@ export async function getBrowsingCandidates(
         parsedLng
       );
 
+      const matchScore = calculateMatchScore({
+        distance,
+        common_tags_count: candidate.common_tags_count,
+        fame_rating: parsedFame,
+      });
+
       return {
         ...candidate,
         latitude: parsedLat,
         longitude: parsedLng,
         fame_rating: parsedFame,
-        distance
+        distance,
+        matchScore,
       };
     })
     .filter((candidate: BrowsingCandidate) => candidate.distance <= maxDistance);
 
-  // Sorting Logic
-  const sortBy = filters.sortBy || 'distance';
-  const order = filters.order === 'desc' ? -1 : 1;
-
-  candidates.sort((a, b) => {
-    if (sortBy === 'age') {
-      return ((a.age || 0) - (b.age || 0)) * order;
-    }
-    if (sortBy === 'fame') {
-      return (a.fame_rating - b.fame_rating) * order;
-    }
-    if (sortBy === 'commonTags') {
-      return (a.common_tags_count - b.common_tags_count) * order;
-    }
-    // Default: distance
-    return (a.distance - b.distance) * order;
-  });
+  // handles candidate sorting logic based on filters or default match score
+  if (filters.sortBy) {
+    const order = filters.order === 'desc' ? -1 : 1;
+    candidates.sort((a, b) => {
+      if (filters.sortBy === 'age') {
+        return ((a.age || 0) - (b.age || 0)) * order;
+      }
+      if (filters.sortBy === 'fame') {
+        return (a.fame_rating - b.fame_rating) * order;
+      }
+      if (filters.sortBy === 'commonTags') {
+        return (a.common_tags_count - b.common_tags_count) * order;
+      }
+      return (a.distance - b.distance) * order;
+    });
+  } else {
+    // handles sorting by multi-criteria match score descending by default
+    candidates.sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+  }
 
   return candidates;
 }
 
+// handles proxying search browsing requests with identical discovery behavior
 export async function searchBrowsingCandidates(
   userId: number,
   filters: BrowsingFilters = {}

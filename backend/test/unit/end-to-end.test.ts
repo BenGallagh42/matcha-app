@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import pool from '../../src/config/db';
 import { registerUser } from '../../src/modules/auth/auth.service';
-import { isProfileComplete, getBrowsingCandidates } from '../../src/modules/browsing/browsing.service';
+import { getBrowsingCandidates } from '../../src/modules/browsing/browsing.service';
 import { likeUser } from '../../src/modules/interactions/interactions.service';
 import { saveMessage, getChatHistory } from '../../src/modules/chat/chat.service';
 
@@ -66,7 +66,7 @@ describe('Matcha End-to-End System Integration Flow', () => {
     });
   });
 
-  it('1. Register users and verify email workflow', async () => {
+  it('checks that users can register and email workflow is verified', async () => {
     const reg1 = await registerUser({
       username: 'alice',
       email: 'alice@test.com',
@@ -78,7 +78,7 @@ describe('Matcha End-to-End System Integration Flow', () => {
     expect(reg1.id).toBe(1);
   });
 
-  it('2. Authenticate users and verify JWT authentication', async () => {
+  it('checks that users can authenticate and JWT authentication is verified', async () => {
     vi.mocked(pool.query).mockImplementation(async (queryParam: any) => {
       const sql = JSON.stringify(queryParam).toLowerCase();
       if (sql.includes('users')) {
@@ -101,17 +101,17 @@ describe('Matcha End-to-End System Integration Flow', () => {
     expect(true).toBe(true);
   });
 
-  it('3. Verify Profile Completeness Gate blocks browsing until profile setup', async () => {
+  it('checks that Profile Completeness Gate blocks browsing until profile setup', async () => {
     vi.mocked(pool.query).mockImplementation(async () => ({ rows: [], rowCount: 0 }) as any);
     await expect(getBrowsingCandidates(1)).rejects.toThrow('Profile incomplete');
   });
 
-  it('4. Enforce Chat Gate before mutual match occurs', async () => {
+  it('checks that Chat Gate is enforced before mutual match occurs', async () => {
     vi.mocked(pool.query).mockImplementation(async () => ({ rows: [], rowCount: 0 }) as any);
     await expect(getChatHistory(1, 2)).rejects.toThrow('Chat restricted');
   });
 
-  it('5. Execute mutual match workflow (Alice likes Bob, Bob likes Alice)', async () => {
+  it('checks that mutual match workflow executes correctly (Alice likes Bob, Bob likes Alice)', async () => {
     vi.mocked(pool.query).mockImplementation(async (queryParam: any) => {
       const sql = JSON.stringify(queryParam).toLowerCase();
 
@@ -132,7 +132,7 @@ describe('Matcha End-to-End System Integration Flow', () => {
     expect(result.isMatch).toBe(true);
   });
 
-  it('6. Enable real-time messaging now that users are mutually matched', async () => {
+  it('checks that real-time messaging is enabled once users are mutually matched', async () => {
     vi.mocked(pool.query).mockImplementation(async (queryParam: any) => {
       const sql = JSON.stringify(queryParam).toLowerCase();
 

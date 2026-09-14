@@ -1,11 +1,12 @@
 import crypto from 'crypto';
 import pool from '../../config/db';
 import { sendVerificationEmail } from '../../utils/mailer';
+import { calculateDistanceKm } from '../../utils/distance.util';
 
 export interface UserProfileData {
   userId: number;
   username: string;
-  email: string;
+  email?: string;
   firstName: string;
   lastName: string;
   gender: string | null;
@@ -14,15 +15,17 @@ export interface UserProfileData {
   birthdate: string | null;
   age: number | null;
   fameRating: number;
-  latitude: number | null;
-  longitude: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
   locationName: string | null;
   isCustomLocation: boolean;
   isOnline: boolean;
   lastSeen: Date | null;
   tags: string[];
   pictures: Array<{ id: number; url: string; isProfilePicture: boolean }>;
+  distance?: number | null;
   hasLikedViewer?: boolean;
+  hasLikedTarget?: boolean;
   isConnected?: boolean;
 }
 
@@ -60,10 +63,12 @@ export async function getProfileByUserId(
     [userId]
   );
 
+  const isOwner = viewerId === undefined || viewerId === userId;
+
   const profile: UserProfileData = {
     userId: user.id,
     username: user.username,
-    email: user.email,
+    ...(isOwner && { email: user.email }),
     firstName: user.first_name,
     lastName: user.last_name,
     gender: user.gender,
@@ -72,8 +77,10 @@ export async function getProfileByUserId(
     birthdate: user.birthdate ? new Date(user.birthdate).toISOString().split('T')[0] : null,
     age: user.age !== null ? parseInt(user.age, 10) : null,
     fameRating: parseFloat(user.fame_rating),
-    latitude: user.latitude !== null ? parseFloat(user.latitude) : null,
-    longitude: user.longitude !== null ? parseFloat(user.longitude) : null,
+    ...(isOwner && {
+      latitude: user.latitude !== null ? parseFloat(user.latitude) : null,
+      longitude: user.longitude !== null ? parseFloat(user.longitude) : null,
+    }),
     locationName: user.location_name,
     isCustomLocation: user.is_custom_location,
     isOnline: user.is_online,
@@ -87,6 +94,28 @@ export async function getProfileByUserId(
   };
 
   if (viewerId !== undefined && viewerId !== userId) {
+    const viewerLocRes = await pool.query(
+      `SELECT latitude, longitude FROM profiles WHERE user_id = $1`,
+      [viewerId]
+    );
+
+    if (
+      viewerLocRes.rows.length > 0 &&
+      viewerLocRes.rows[0].latitude !== null &&
+      viewerLocRes.rows[0].longitude !== null &&
+      user.latitude !== null &&
+      user.longitude !== null
+    ) {
+      const vLat = parseFloat(viewerLocRes.rows[0].latitude);
+      const vLng = parseFloat(viewerLocRes.rows[0].longitude);
+      const tLat = parseFloat(user.latitude);
+      const tLng = parseFloat(user.longitude);
+
+      if (!isNaN(vLat) && !isNaN(vLng) && !isNaN(tLat) && !isNaN(tLng)) {
+        profile.distance = calculateDistanceKm(vLat, vLng, tLat, tLng);
+      }
+    }
+
     const likeRes = await pool.query(
       `SELECT
          EXISTS(SELECT 1 FROM likes WHERE liker_id = $1 AND liked_id = $2) AS viewer_liked_them,
@@ -95,6 +124,7 @@ export async function getProfileByUserId(
     );
     const { viewer_liked_them, they_liked_viewer } = likeRes.rows[0];
     profile.hasLikedViewer = they_liked_viewer;
+    profile.hasLikedTarget = viewer_liked_them;
     profile.isConnected = viewer_liked_them && they_liked_viewer;
   }
 
