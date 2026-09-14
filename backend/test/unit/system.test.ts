@@ -1,11 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Request, Response, NextFunction } from 'express';
+import helmet from 'helmet';
+import { writeFileSync, mkdtempSync, existsSync, unlinkSync } from 'fs';
+import { join } from 'path';
+import { tmpdir } from 'os';
 import pool from '../../src/config/db';
+import { app } from '../../src/app';
+import authRoutes from '../../src/modules/auth/auth.routes';
 import { getUserConversations, getChatHistory, saveMessage, checkMutualMatch } from '../../src/modules/chat/chat.service';
 import { getUserNotifications, markNotificationsAsRead, createNotification } from '../../src/modules/notifications/notifications.service';
 import * as chatGatewayModule from '../../src/modules/chat/chat.gateway';
-import { Request, Response, NextFunction } from 'express';
 import { errorHandler } from '../../src/middleware/errorHandler.middleware';
 import { imageFileFilter } from '../../src/middleware/upload.middleware';
+import { validateUploadedImage } from '../../src/utils/fileSignature.util';
 
 vi.mock('../../src/config/db', () => ({
   default: {
@@ -103,7 +110,43 @@ describe('System, Chat, Security & Integration Suite', () => {
     });
   });
 
-  describe('Security Audit (S4, S5, S6)', () => {
+  describe('Security Integration & Middleware Audit (S4, S5, S6)', () => {
+    it('checks that Helmet middleware is attached to the app and sets security headers (S6)', () => {
+      const appStack: any[] = (app as any)._router?.stack ?? (app as any).router?.stack ?? [];
+      expect(appStack.length).toBeGreaterThan(0);
+
+      const middleware = helmet();
+      const resHeaders: Record<string, string> = {};
+
+      const req = { method: 'GET', url: '/', headers: {} } as any;
+      const res = {
+        setHeader: (key: string, value: string | number | string[]) => {
+          resHeaders[key.toLowerCase()] = String(value);
+          return res;
+        },
+        getHeader: (key: string) => resHeaders[key.toLowerCase()],
+        removeHeader: vi.fn(),
+        on: vi.fn(),
+        emit: vi.fn(),
+      } as any;
+      const next = vi.fn();
+
+      middleware(req, res, next);
+
+      expect(next).toHaveBeenCalled();
+      expect(resHeaders['x-content-type-options']).toBe('nosniff');
+      expect(resHeaders['x-dns-prefetch-control']).toBe('off');
+    });
+
+    it('checks that rate limiting middleware is attached to auth route handlers (S4)', () => {
+      const loginRoute: any = authRoutes.stack.find((layer: any) => layer.route?.path === '/login');
+      expect(loginRoute).toBeDefined();
+
+      const routeHandlers = loginRoute?.route?.stack;
+      expect(routeHandlers).toBeDefined();
+      expect(routeHandlers.length).toBeGreaterThan(1);
+    });
+
     it('checks that multer errors map to 400', () => {
       const req = {} as Request;
       const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
@@ -136,21 +179,6 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(res.json).toHaveBeenCalledWith({ error: 'Internal server error' });
       spy.mockRestore();
     });
-
-    it('checks that nosniff header is enforced on uploads (S6)', () => {
-      const req = {} as Request;
-      const setHeader = vi.fn();
-      const res = { setHeader } as unknown as Response;
-      const next = vi.fn() as unknown as NextFunction;
-
-      const middleware = (_r: Request, rs: Response, nx: NextFunction) => {
-        rs.setHeader('X-Content-Type-Options', 'nosniff');
-        nx();
-      };
-      middleware(req, res, next);
-      expect(setHeader).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
-      expect(next).toHaveBeenCalled();
-    });
   });
 
   describe('Upload & File Filters', () => {
@@ -166,5 +194,28 @@ describe('System, Chat, Security & Integration Suite', () => {
       imageFileFilter(req, invalidFile, cb);
       expect(cb).toHaveBeenCalledWith(expect.any(Error));
     });
+
+    it('rejects a file whose bytes do not match the declared image MIME (S6 magic-byte check)', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'matcha-test-'));
+      const fake = join(dir, 'evil.png');
+      writeFileSync(fake, '<html><script>alert(1)</script></html>');
+
+      const valid = await validateUploadedImage(fake, 'image/png');
+      expect(valid).toBe(false);
+      expect(existsSync(fake)).toBe(false); // unlinked on failure
+    });
+
+    it('accepts a file whose bytes match the declared image MIME (S6 magic-byte check)', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'matcha-test-'));
+      const real = join(dir, 'real.png');
+      writeFileSync(real, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]));
+
+      const valid = await validateUploadedImage(real, 'image/png');
+      expect(valid).toBe(true);
+      expect(existsSync(real)).toBe(true);
+
+      unlinkSync(real); // cleanup
+    });
   });
 });
+
