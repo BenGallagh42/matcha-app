@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../../middleware/auth.middleware';
 import * as profilesService from './profiles.service';
 import * as picturesService from './pictures.service';
 import * as interactionsService from '../interactions/interactions.service';
+import { validateUploadedImage } from '../../utils/fileSignature.util';
 
 function parseParamId(param: unknown): number {
   if (typeof param === 'number') {
@@ -76,6 +77,12 @@ export async function handleAddPicture(req: AuthenticatedRequest, res: Response)
     const userId = req.user!.userId;
     if (!req.file) {
       res.status(400).json({ error: 'No image file uploaded' });
+      return;
+    }
+
+    const isValidImage = await validateUploadedImage(req.file.path, req.file.mimetype);
+    if (!isValidImage) {
+      res.status(400).json({ error: 'Invalid image file. Content does not match the declared type.' });
       return;
     }
 

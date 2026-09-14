@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
+import helmet from 'helmet';
 import { env } from './config/env';
 import authRoutes from './modules/auth/auth.routes';
 import profilesRoutes from './modules/profiles/profiles.routes';
@@ -14,6 +15,7 @@ import tagsRouter from './routes/tags.routes';
 export const app = express();
 
 // Handle global middleware configuration
+app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

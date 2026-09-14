@@ -41,7 +41,6 @@ services:
       - ./backend:/app/backend
       - ./shared:/app/shared
       - ./backend/uploads:/app/backend/uploads
-      - /app/backend/node_modules
 
   # Frontend Web Client Service (React / Vite)
   frontend:

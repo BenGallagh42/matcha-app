@@ -32,6 +32,11 @@ up:
 	@echo "$(BLUE)💘 Launching Matcha containers...$(RESET)"
 	@$(COMPOSE) up -d
 
+down:
+	@echo "$(YELLOW)🛑 Stopping containers (keeping volumes)...$(RESET)"
+	@$(COMPOSE) down
+	@echo "$(GREEN)✅ Containers stopped$(RESET)"
+
 clean:
 	@echo "$(YELLOW)🧹 Stopping containers...$(RESET)"
 	@$(COMPOSE) down
@@ -99,6 +104,7 @@ help:
 	@echo "  make              - Start everything"
 	@echo "  make backend      - Start backend service"
 	@echo "  make frontend     - Start frontend service"
+	@echo "  make down         - Stop containers (keep volumes)"
 	@echo "  make clean        - Stop containers"
 	@echo "  make fclean       - Wipe containers, volumes & node_modules"
 	@echo "  make re           - Full reset & restart"
@@ -121,4 +127,4 @@ YELLOW = \033[1;33m
 BLUE   = \033[1;34m
 RESET  = \033[0m
 
-.PHONY: all env up clean fclean re status help db-schema db-seed db-psql db-tables db-reset $(NAME)
+.PHONY: all env up down clean fclean re status help db-schema db-seed db-psql db-tables db-reset $(NAME)
