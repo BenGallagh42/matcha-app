@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
+import helmet from 'helmet';
 import { env } from './config/env';
 import authRoutes from './modules/auth/auth.routes';
 import profilesRoutes from './modules/profiles/profiles.routes';
@@ -10,11 +11,11 @@ import chatRoutes from './modules/chat/chat.routes';
 import notificationsRoutes from './modules/notifications/notifications.routes';
 import { errorHandler } from './middleware/errorHandler.middleware';
 import tagsRouter from './routes/tags.routes';
-import helmet from 'helmet'
 
 export const app = express();
 
 // Handle global middleware configuration
+app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
