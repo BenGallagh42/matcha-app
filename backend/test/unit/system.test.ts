@@ -192,6 +192,63 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(res.json).toHaveBeenCalledWith({ error: 'Internal server error' });
       spy.mockRestore();
     });
+
+    it('maps Profile incomplete to 403 (S5)', () => {
+      const req = {} as Request;
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
+      const next = vi.fn() as unknown as NextFunction;
+
+      errorHandler(new Error('Profile incomplete. Please upload an avatar.'), req, res, next);
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    it('maps Chat restricted to 403 (S5)', () => {
+      const req = {} as Request;
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
+      const next = vi.fn() as unknown as NextFunction;
+
+      errorHandler(new Error('Chat restricted: You can only message mutual matches.'), req, res, next);
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    it('does not leak unknown pg error messages on 500 (S5)', () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const req = {} as Request;
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
+      const next = vi.fn() as unknown as NextFunction;
+
+      errorHandler(new Error('duplicate key value violates unique constraint "users_email_key"'), req, res, next);
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({ error: 'Internal server error' });
+      spy.mockRestore();
+    });
+
+    it('maps self-action guard errors to 400 (S5)', () => {
+      const req = {} as Request;
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
+      const next = vi.fn() as unknown as NextFunction;
+    
+      errorHandler(new Error('You cannot like your own profile'), req, res, next);
+      expect(res.status).toHaveBeenCalledWith(400);
+    });
+    
+    it('maps email-in-use to 409 (S5)', () => {
+      const req = {} as Request;
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
+      const next = vi.fn() as unknown as NextFunction;
+    
+      errorHandler(new Error('Email address is already in use by another account.'), req, res, next);
+      expect(res.status).toHaveBeenCalledWith(409);
+    });
+    
+    it('maps unauthorized picture access to 404 (S5)', () => {
+      const req = {} as Request;
+      const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis() } as unknown as Response;
+      const next = vi.fn() as unknown as NextFunction;
+    
+      errorHandler(new Error('Picture not found or unauthorized'), req, res, next);
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
   });
 
   describe('Upload & File Filters', () => {

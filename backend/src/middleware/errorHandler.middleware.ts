@@ -1,6 +1,27 @@
 import { Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 
+const DOMAIN_ERROR_STATUS: Record<string, number> = {
+  'Profile incomplete': 403,
+  'Profile not found': 404,
+  'Chat restricted': 403,
+  'You cannot like your own profile': 400,
+  'You cannot unlike yourself': 400,
+  'You cannot report yourself': 400,
+  'You cannot block yourself': 400,
+  'You cannot unblock yourself': 400,
+  'Cannot perform this action due to an active block': 403,
+  'You must upload a profile picture before liking users': 403,
+  'Maximum limit of 5 pictures reached': 400,
+  'Picture not found or unauthorized': 404,
+  'Invalid birthdate format': 400,
+  'You must be at least 18 years old': 400,
+  'Please provide a valid email address': 400,
+  'Email address is already in use by another account': 409,
+  'User not found': 404,
+  'Invalid user ID': 400,
+};
+
 export function errorHandler(
   err: any,
   _req: Request,
@@ -11,6 +32,16 @@ export function errorHandler(
   if (err instanceof multer.MulterError || (err.message && err.message.includes('Invalid file type'))) {
     res.status(400).json({ error: err.message });
     return;
+  }
+
+  // Handle known domain errors with their intended status codes
+  if (err instanceof Error) {
+    for (const [prefix, status] of Object.entries(DOMAIN_ERROR_STATUS)) {
+      if (err.message.startsWith(prefix)) {
+        res.status(status).json({ error: err.message });
+        return;
+      }
+    }
   }
 
   // Handle PostgreSQL foreign key violation error
