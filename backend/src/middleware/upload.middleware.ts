@@ -1,5 +1,6 @@
 import multer, { FileFilterCallback } from 'multer';
 import { Request } from 'express';
+import crypto from 'crypto';
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -19,9 +20,9 @@ export const uploadMiddleware = multer({
   storage: multer.diskStorage({
     destination: 'uploads/',
     filename: (req, file, cb) => {
-      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+      const randomHash = crypto.randomBytes(16).toString('hex');
       const ext = file.mimetype.split('/')[1] || 'png';
-      cb(null, `${uniqueSuffix}.${ext}`);
+      cb(null, `${randomHash}.${ext}`);
     },
   }),
   fileFilter: imageFileFilter,
