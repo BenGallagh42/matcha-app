@@ -10,6 +10,7 @@ import chatRoutes from './modules/chat/chat.routes';
 import notificationsRoutes from './modules/notifications/notifications.routes';
 import { errorHandler } from './middleware/errorHandler.middleware';
 import tagsRouter from './routes/tags.routes';
+import helmet from 'helmet'
 
 export const app = express();
 
