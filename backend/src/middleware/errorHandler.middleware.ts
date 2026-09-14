@@ -28,6 +28,12 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ) {
+  // Handle static missing files or explicit 404 errors
+  if (err.code === 'ENOENT' || err.status === 404) {
+    res.status(404).json({ error: 'File or resource not found' });
+    return;
+  }
+
   // Handle file upload and multer validation errors
   if (err instanceof multer.MulterError || (err.message && err.message.includes('Invalid file type'))) {
     res.status(400).json({ error: err.message });
