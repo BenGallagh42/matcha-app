@@ -93,17 +93,12 @@ changes the password and invalidates the old one.
 - [ ] Full pass with `prefers-reduced-motion` on and with the browser's text size increased.
 - [ ] Colour-contrast pass on the palette, particularly `stone` on `paper`.
 
-## 9. Waiting on the backend
+## 9. Waiting on the backend — nothing left
 
-Four of the items listed here have landed and are wired up: the profile payload sends
-`hasLikedTarget`, so removing a one-sided like now survives a reload; `GET /api/tags` feeds the
-suggestions instead of a hardcoded copy of the seed; conversations are no longer duplicated; and the
-seed gives profiles up to five photos, so the gallery is exercisable while browsing rather than only
-by hand.
+Every item this section was waiting on has landed. `hasLikedTarget` means removing a one-sided like
+survives a reload, `GET /api/tags` feeds the suggestions instead of a hardcoded copy of the seed,
+conversations are no longer duplicated, the seed gives profiles up to five photos so the gallery is
+exercisable while browsing, and both chat routes now return the same ISO timestamps.
 
-What is left:
-
-- **Two timestamp formats** are still normalised in the API layer. The mismatch moved rather than
-  closed — the conversation list is ISO now, the message routes are bare (backend item 7). The
-  workaround stays until both agree.
-- **The duplicate-conversation filter** in `chat.api.ts` is now a no-op, kept as a cheap guard.
+Two workarounds in the API layer are now no-ops and are kept as cheap guards: the
+duplicate-conversation filter and the timestamp normalisation in `chat.api.ts`.
