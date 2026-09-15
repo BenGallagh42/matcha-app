@@ -10,7 +10,7 @@ This is the backend, doing backend stuff.
 | **Language** | TypeScript | Typed superset of JavaScript ensuring type safety |
 | **Framework** | Express.js | Lightweight micro-framework for routing and middleware |
 | **Database** | PostgreSQL | Relational database using raw queries via `node-postgres` (no ORMs) |
-| **Real-Time** | Socket.io | Bi-directional communication for live chat and events |
+| **Real-Time** | ws (Native WebSockets) | Bi-directional communication for live chat and events |
 | **Email** | Nodemailer | Transactional email dispatch via SMTP |
 
 ## Security
