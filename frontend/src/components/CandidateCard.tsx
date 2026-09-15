@@ -13,13 +13,7 @@
 import { Link } from 'react-router-dom';
 import { MapPinIcon, StarIcon } from '@phosphor-icons/react';
 import type { BrowsingCandidate } from '@/types/ui.types';
-
-/** Rounded for reading, not for precision — nobody needs 3.7 km. */
-function formatDistance(km: number): string {
-  if (km < 1) return 'Under 1 km away';
-  if (km < 10) return `${km.toFixed(1)} km away`;
-  return `${Math.round(km)} km away`;
-}
+import { formatDistance } from '@/lib/distance';
 
 interface CandidateCardProps {
   candidate: BrowsingCandidate;
