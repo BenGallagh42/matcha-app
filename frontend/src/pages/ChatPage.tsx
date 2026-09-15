@@ -16,6 +16,7 @@ import * as chatApi from '@/api/chat.api';
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
 import { useSocket, useSocketFrame } from '@/context/SocketContext';
+import { useNotifications } from '@/context/NotificationsContext';
 import { ConversationList } from '@/components/ConversationList';
 import { MessageThread } from '@/components/MessageThread';
 import type { ConversationSummary, Message } from '@/types/ui.types';
@@ -25,6 +26,7 @@ export default function ChatPage() {
   const activeId = userId ? Number(userId) : null;
   const { user } = useAuth();
   const { onlineUserIds } = useSocket();
+  const { refreshMessageCount } = useNotifications();
 
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -86,10 +88,29 @@ export default function ChatPage() {
 
   // A message arriving for a conversation we are not looking at still changes the
   // list — its preview and unread count both move.
+  //
+  // One we *are* looking at needs the opposite treatment. The server only marks a
+  // thread read while serving its history, so a message delivered over the socket
+  // stays unread forever and the badge keeps counting something plainly on screen.
+  // Refetching is the only way the current API offers to clear it.
   useSocketFrame('chat_message', (frame) => {
+    const threadId = activeId;
     const otherId =
       frame.message.sender_id === user?.userId ? frame.message.receiver_id : frame.message.sender_id;
-    if (otherId !== activeId) void loadConversations();
+
+    if (threadId === null || otherId !== threadId) {
+      void loadConversations();
+      return;
+    }
+
+    if (frame.message.receiver_id !== user?.userId) return;
+
+    void chatApi
+      .getChatHistory(threadId)
+      .then(() => Promise.all([loadConversations(), refreshMessageCount()]))
+      .catch(() => {
+        // The message is already on screen; a stale badge is not worth an error.
+      });
   });
 
   const active = conversations?.find((conversation) => conversation.matchUserId === activeId);
