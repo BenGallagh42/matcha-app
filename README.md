@@ -1,15 +1,89 @@
-// TO DO
+# Matcha
 
+A dating web app built for the 42 school curriculum: users complete a profile, get suggested
+matches ranked on location, shared interests and fame rating, and can chat once they have both
+liked each other.
 
-// # Contributions
+Everything is written from scratch — no ORM, no web framework beyond Express, no component library.
 
-// # Features
+## Tech stack
 
-// # Constraints
+| | |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite 5, Tailwind CSS 4, React Router 6 |
+| Backend | Node 20, Express 5, TypeScript, raw SQL over `pg` |
+| Database | PostgreSQL 16 |
+| Realtime | Native WebSocket (`ws`), no Socket.IO |
+| Auth | JWT, bcrypt, email verification via Nodemailer |
+| Tooling | Docker Compose, Vitest |
 
-// # Tech Stack
+## Running it
 
-// link to Backend.md
-// link to Frontend.md
+Requires Docker and Docker Compose. Nothing else is installed on the host.
 
-// How to run
+```bash
+make            # build, start, load the schema and seed 500 profiles
+```
+
+`make` prints the URL to open when it finishes. With the default ports that is
+<http://localhost:3000>, and the API sits on `:5000`.
+
+A `.env` is created from `.env.example` on the first run. Change `JWT_SECRET` before any real
+deployment — the placeholder lets anyone forge a token for any account.
+
+### On macOS
+
+Ports 5000 and 3000 are taken by AirPlay Receiver and other system services. Set different host
+ports in `.env`:
+
+```
+BACKEND_PORT=5001
+FRONTEND_PORT=3001
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `make` | Build, start, load the schema, seed 500 profiles |
+| `make down` | Stop the containers, keep the database and images |
+| `make clean` | Stop the containers and drop the database, keep the images |
+| `make fclean` | `clean` plus remove the built images and `node_modules` |
+| `make re` | Full reset and restart |
+| `make db-reset` | Reload the schema and reseed |
+| `make db-psql` | Open a psql shell |
+| `make status` | Containers, URLs and row counts |
+| `make test` | Full reset, then the backend test suite |
+| `make help` | Every command |
+
+Seeded accounts all use the password `Password123!`, with emails of the form
+`seed_user_<n>@example.com`.
+
+## Features
+
+- Registration with email verification, login, password reset, logout from any page
+- Profile: gender, sexual orientation, biography, reusable interest tags, up to five photos with a
+  chosen profile picture, GPS or manual location
+- Suggestions ranked on a composite score over distance, shared tags and fame rating
+- Advanced search and sorting on age, location, fame rating and tags
+- Likes and matches, profile views, block and report
+- Realtime chat and notifications over a single WebSocket, with unread badges on every page
+
+## Constraints
+
+Set by the subject: no ORM, no full-stack framework, all SQL written by hand, at least 500 seeded
+profiles, and the site must be usable on mobile with no console errors.
+
+## Documentation
+
+- [docs/BACKEND.md](docs/BACKEND.md) — backend architecture and design decisions
+- [docs/ENDPOINTS.md](docs/ENDPOINTS.md) — the HTTP API
+- [docs/MATCHING.md](docs/MATCHING.md) — how suggestions are ranked
+- [docs/MatchScore.md](docs/MatchScore.md), [docs/FameRating.md](docs/FameRating.md),
+  [docs/HaversineFormula.md](docs/HaversineFormula.md) — the individual algorithms
+- [docs/DEVOPS.md](docs/DEVOPS.md) — containers and tooling
+
+## Contributions
+
+Backend and database: [42Monkey](https://github.com/42Monkey).
+Frontend: [BenGallagh42](https://github.com/BenGallagh42).
