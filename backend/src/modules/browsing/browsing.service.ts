@@ -48,6 +48,15 @@ export interface BrowsingFilters {
   tags?: string | string[];
   sortBy?: 'age' | 'distance' | 'fame' | 'commonTags';
   order?: 'asc' | 'desc';
+  limit?: string | number;
+  offset?: string | number;
+}
+
+export interface PaginatedBrowsingResult {
+  data: BrowsingCandidate[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 interface UserProfileCheckRow {
@@ -114,11 +123,11 @@ export async function isProfileComplete(userId: number): Promise<boolean> {
   return true;
 }
 
-// handles fetching and filtering eligible discovery candidates for the user
+// handles fetching, filtering, sorting, and paginating discovery candidates for the user
 export async function getBrowsingCandidates(
   userId: number,
   filters: BrowsingFilters = {}
-): Promise<BrowsingCandidate[]> {
+): Promise<PaginatedBrowsingResult> {
   const complete = await isProfileComplete(userId);
   if (!complete) {
     throw new Error('Profile incomplete. Please upload an avatar, fill in required fields, and set your location before browsing.');
@@ -240,7 +249,6 @@ export async function getBrowsingCandidates(
   }
 
   // handles mapping raw rows to candidates, computing distance and match score
-  // handles mapping raw rows to candidates, computing distance and match score
   let candidates = candidateRes.rows
     .map((candidate: CandidateRow): BrowsingCandidate => {
       const parsedLat = parseFloat(String(candidate.latitude));
@@ -266,7 +274,7 @@ export async function getBrowsingCandidates(
       return {
         ...rest,
         fame_rating: parsedFame,
-        distance,
+      distance,
         matchScore,
       };
     })
@@ -292,13 +300,24 @@ export async function getBrowsingCandidates(
     candidates.sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
   }
 
-  return candidates;
+  // handles server-side pagination slicing
+  const total = candidates.length;
+  const limit = filters.limit !== undefined ? Number(filters.limit) : 20;
+  const offset = filters.offset !== undefined ? Number(filters.offset) : 0;
+  const paginatedData = candidates.slice(offset, offset + limit);
+
+  return {
+    data: paginatedData,
+    total,
+    limit,
+    offset,
+  };
 }
 
 // handles proxying search browsing requests with identical discovery behavior
 export async function searchBrowsingCandidates(
   userId: number,
   filters: BrowsingFilters = {}
-): Promise<BrowsingCandidate[]> {
+): Promise<PaginatedBrowsingResult> {
   return getBrowsingCandidates(userId, filters);
 }
