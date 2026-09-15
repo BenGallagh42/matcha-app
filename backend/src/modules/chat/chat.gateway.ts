@@ -21,7 +21,7 @@ let chatGatewayInstance: ChatGateway | null = null;
 
 export class ChatGateway {
   private wss: WebSocketServer;
-  private clients: Map<number, AuthenticatedSocket> = new Map();
+  private clients: Map<number, Set<AuthenticatedSocket>> = new Map();
 
   constructor(server: HttpServer) {
     this.wss = new WebSocketServer({ server, path: '/ws' });
@@ -53,9 +53,16 @@ export class ChatGateway {
         ws.username = decoded.username;
         ws.isAlive = true;
 
-        this.clients.set(ws.userId, ws);
-        await chatService.updateUserOnlineStatus(ws.userId, true);
-        this.broadcastStatus(ws.userId, true);
+        if (!this.clients.has(ws.userId)) {
+          this.clients.set(ws.userId, new Set());
+        }
+        const userSockets = this.clients.get(ws.userId)!;
+        userSockets.add(ws);
+
+        if (userSockets.size === 1) {
+          await chatService.updateUserOnlineStatus(ws.userId, true);
+          this.broadcastStatus(ws.userId, true);
+        }
 
         ws.on('pong', () => {
           ws.isAlive = true;
@@ -72,9 +79,16 @@ export class ChatGateway {
 
         ws.on('close', async () => {
           if (ws.userId) {
-            this.clients.delete(ws.userId);
-            await chatService.updateUserOnlineStatus(ws.userId, false);
-            this.broadcastStatus(ws.userId, false);
+            const sockets = this.clients.get(ws.userId);
+            if (sockets) {
+              sockets.delete(ws);
+
+              if (sockets.size === 0) {
+                this.clients.delete(ws.userId);
+                await chatService.updateUserOnlineStatus(ws.userId, false);
+                this.broadcastStatus(ws.userId, false);
+              }
+            }
           }
         });
       } catch {
@@ -116,14 +130,27 @@ export class ChatGateway {
         }
 
         const savedMsg = await chatService.saveMessage(sender.userId, recipientId, trimmedContent);
-        const messageData = { type: 'chat_message', message: savedMsg };
+        const messagePayload = JSON.stringify({ type: 'chat_message', message: savedMsg });
 
-        const recipientWs = this.clients.get(recipientId);
-        if (recipientWs && recipientWs.readyState === WebSocket.OPEN) {
-          recipientWs.send(JSON.stringify(messageData));
+        // Broadcast message to all active tabs of the recipient
+        const recipientSockets = this.clients.get(recipientId);
+        if (recipientSockets) {
+          recipientSockets.forEach((recipientWs) => {
+            if (recipientWs.readyState === WebSocket.OPEN) {
+              recipientWs.send(messagePayload);
+            }
+          });
         }
 
-        sender.send(JSON.stringify(messageData));
+        // Broadcast message to all active tabs of the sender
+        const senderSockets = this.clients.get(sender.userId);
+        if (senderSockets) {
+          senderSockets.forEach((senderWs) => {
+            if (senderWs.readyState === WebSocket.OPEN) {
+              senderWs.send(messagePayload);
+            }
+          });
+        }
 
         try {
           const notification = await createNotification(
@@ -141,17 +168,23 @@ export class ChatGateway {
   }
 
   public sendNotification(recipientId: number, notification: NotificationRow): void {
-    const ws = this.clients.get(recipientId);
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'notification:received', notification }));
+    const recipientSockets = this.clients.get(recipientId);
+    if (recipientSockets) {
+      const payload = JSON.stringify({ type: 'notification:received', notification });
+      recipientSockets.forEach((ws) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(payload);
+        }
+      });
     }
   }
 
   private broadcastStatus(userId: number, isOnline: boolean) {
     const payload = JSON.stringify({ type: 'user_status', userId, isOnline });
-    this.clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(payload);
+    this.wss.clients.forEach((client) => {
+      const ws = client as AuthenticatedSocket;
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
       }
     });
   }
