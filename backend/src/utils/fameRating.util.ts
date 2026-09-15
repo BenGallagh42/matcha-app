@@ -1,4 +1,3 @@
-// src/utils/fameRating.util.ts
 import pool from '../config/db';
 
 // Pure function: easy to test, no DB dependency.

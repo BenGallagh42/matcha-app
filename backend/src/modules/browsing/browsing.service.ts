@@ -30,8 +30,6 @@ export interface BrowsingCandidate {
   sexual_preference: string;
   biography: string;
   fame_rating: number;
-  latitude: number;
-  longitude: number;
   birthdate: string | null;
   age: number | null;
   avatar_url: string | null;
@@ -68,16 +66,11 @@ export function calculateMatchScore(candidate: {
   common_tags_count: number;
   fame_rating: number;
 }): number {
-  // handles distance score (0 - 100): exponential decay prioritizing nearby profiles
+
   const distanceScore = Math.max(0, 100 * Math.exp(-candidate.distance / 25));
-
-  // handles shared tags score (0 - 100): 25 points per shared tag, capped at 4+ tags
   const tagScore = Math.min(100, candidate.common_tags_count * 25);
-
-  // handles fame rating score (0 - 100): normalized fame scale
   const fameScore = Math.min(100, Math.max(0, candidate.fame_rating));
 
-  // handles component weight distribution: 45% Distance, 35% Shared Tags, 20% Fame Rating
   const WEIGHT_DISTANCE = 0.45;
   const WEIGHT_TAGS = 0.35;
   const WEIGHT_FAME = 0.20;
@@ -88,7 +81,6 @@ export function calculateMatchScore(candidate: {
     fameScore * WEIGHT_FAME
   );
 }
-// check docs/algo.md for more details
 
 // handles verifying if a user profile is complete enough for discovery browsing
 export async function isProfileComplete(userId: number): Promise<boolean> {
@@ -165,9 +157,9 @@ export async function getBrowsingCandidates(
            ARRAY(SELECT t.name FROM tags t JOIN profile_tags pt ON t.id = pt.tag_id WHERE pt.user_id = u.id) as tags,
            (
              SELECT COUNT(*)::int
-             FROM profile_tags pt1
-             JOIN profile_tags pt2 ON pt1.tag_id = pt2.tag_id
-             WHERE pt1.user_id = $1 AND pt2.user_id = u.id
+             FROM profile_tags
+             WHERE user_id = u.id
+               AND tag_id IN (SELECT tag_id FROM profile_tags WHERE user_id = $1)
            ) as common_tags_count
     FROM users u
     JOIN profiles p ON u.id = p.user_id
@@ -267,10 +259,9 @@ export async function getBrowsingCandidates(
         fame_rating: parsedFame,
       });
 
+      const { latitude: _lat, longitude: _lng, ...rest } = candidate;
       return {
-        ...candidate,
-        latitude: parsedLat,
-        longitude: parsedLng,
+        ...rest,
         fame_rating: parsedFame,
         distance,
         matchScore,

@@ -8,7 +8,7 @@ export interface MessageRow {
   receiver_id: number;
   content: string;
   is_read?: boolean;
-  created_at: string;
+  created_at: Date;
 }
 
 export async function checkMutualMatch(userId1: number, userId2: number): Promise<boolean> {
@@ -32,7 +32,7 @@ export async function sendMessage(senderId: number, receiverId: number, content:
   const result = await pool.query<MessageRow>(
     `INSERT INTO messages (sender_id, receiver_id, content)
      VALUES ($1, $2, $3)
-     RETURNING id, sender_id, receiver_id, content, is_read, created_at::text`,
+     RETURNING id, sender_id, receiver_id, content, is_read, created_at`,
     [senderId, receiverId, content]
   );
 
@@ -46,7 +46,7 @@ export async function sendMessage(senderId: number, receiverId: number, content:
       'You received a new message'
     );
   } catch (err) {
-    // Graceful fallback for mocked test environments
+    // fallback for mocked test environments
   }
 
   return message;
@@ -64,7 +64,7 @@ export async function getChatHistory(userId: number, otherUserId: number): Promi
   }
 
   const result = await pool.query<MessageRow>(
-    `SELECT id, sender_id, receiver_id, content, is_read, created_at::text
+    `SELECT id, sender_id, receiver_id, content, is_read, created_at
      FROM messages
      WHERE (sender_id = $1 AND receiver_id = $2)
         OR (sender_id = $2 AND receiver_id = $1)
@@ -87,6 +87,7 @@ export async function updateUserOnlineStatus(userId: number, isOnline: boolean):
   );
 }
 
+// `LATERAL` is essentially a for-loop inside the SQL query
 export async function getUserConversations(userId: number): Promise<ConversationSummary[]> {
   const query = `
     WITH mutual_matches AS (

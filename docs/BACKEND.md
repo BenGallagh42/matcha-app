@@ -1,12 +1,192 @@
 # Backend
 
-This is the backend, to do backend stuff.
+This is the backend, doing backend stuff.
+
+## Architecture
+
+```text
+src/
+├── config/              → Database connection & environment configuration
+├── db/                  → SQL schema and seeding scripts
+├── middleware/          → Auth, error handling, file upload
+├── modules/             → Feature-based modules (main business logic)
+│   ├── auth/
+│   ├── profiles/
+│   ├── browsing/
+│   ├── chat/
+│   ├── interactions/
+│   └── notifications/
+├── routes/              → Additional shared routes (ex: tags)
+├── utils/               → Pure utility functions (distance, fame rating, password, etc.)
+├── validators/          → Input validation
+├── app.ts               → Express app setup
+└── server.ts            → Server entry point + WebSocket initialization
+```
+
+### Key Design Decisions
+
+- **Feature modules**: One folder per domain (`controller` + `service` + `routes`)
+- **Separation of concerns**: Controllers handle HTTP, services contain business logic, utils stay pure and reusable
+- **No ORM allowed**: Raw SQL with parameterized queries via `node-postgres`
+- **Real-time**: Native WebSockets integrated for chat and notifications
+- **Security-first**: Centralized authentication middleware and magic-byte file validation
 
 ## Backend Tech Stack
 
-- Runtime : Node.js
-- Framework : Express (classified as a micro-framework for this project)
-- Language : TypeScript
-- Database : PostgreSQL (no ORMs allowed)
-- Real-Time : Socket.io / WebSockets
-- Email : Dunno
+| Component | Technology | Description |
+| :--- | :--- | :--- |
+| **Runtime** | Node.js | JavaScript execution environment |
+| **Language** | TypeScript | Typed superset of JavaScript ensuring type safety |
+| **Framework** | Express.js | Lightweight micro-framework for routing and middleware |
+| **Database** | PostgreSQL | Relational database using raw queries via `node-postgres` (no ORMs) |
+| **Real-Time** | ws (Native WebSockets) | Bi-directional communication for live chat and events |
+| **Email** | Nodemailer | Transactional email dispatch via SMTP |
+
+## Security
+
+### Passwords
+
+- [password.util.ts](../backend/src/utils/password.util.ts)
+- [forbiddenPasswords.ts](../backend/src/utils/forbiddenPasswords.ts)
+- [auth.test.ts](../backend/test/unit/auth.test.ts)
+- `bcrypt` hashes all user passwords before they reach the database.
+- `SALT_ROUNDS`: controls how many times the hashing algorithm repeats its work.
+    - Makes cracking a password slower and harder.
+    - `Salt` is a random string of extra data added to the password, ensuring two users with the same password end up with different hash outputs.
+- Login attempts compare the incoming plaintext password against the stored hash using `bcrypt.compare()`.
+- Passwords must be at least 8 characters long and cannot exceed 100 characters to prevent denial-of-service via excessively long inputs.
+- Every password must include at least one uppercase letter, one lowercase letter, one number, and one special character.
+- Uses a strict blocklist of 1,000 common passwords ([source](https://github.com/DavidWittman/wpxmlrpcbrute/blob/master/wordlists/1000-most-common-passwords.txt)).
+- Input passwords are converted to lowercase before checking the blocklist to prevent simple capitalization bypasses (ex: `Password123`).
+
+### SQL Injection
+
+- [db.ts](../backend/src/config/db.ts)
+- [auth.service.ts](../backend/src/modules/auth/auth.service.ts)
+- `node-postgres`: every database query uses parameterized queries (`$1`, `$2`, etc.), ensuring all inputs are treated strictly as plain text rather than executable SQL commands.
+- Trying payloads like `blabla OR 1='1` in forms is treated as a literal search string, stopping SQL injection.
+- No raw query string concatenation is used anywhere in the codebase.
+- Uses SQL transactions (`BEGIN`, `COMMIT`, `ROLLBACK`) in `auth.service.ts` so user creation and profile setup happen atomically without leaving orphaned data.
+- Unit tests for this are unnecessary as parameterization is built into `node-postgres`. Evaluators can have fun testing it.
+
+### XSS & Input
+
+- [app.ts](../backend/src/app.ts)
+- [auth.validators.ts](../backend/src/validators/auth.validators.ts)
+- [auth.test.ts](../backend/test/unit/auth.test.ts)
+- `Helmet` via `app.use(helmet())` automatically configures secure HTTP headers (`X-Content-Type-Options: nosniff`) to shield the app.
+- *XSS (Cross-Site Scripting):*
+  - is a vulnerability where attackers inject malicious client-side scripts into web pages viewed by other users.
+- `sanitizeString()` checks data types and trims trailing/leading whitespaces without HTML escaping at rest.
+- *Regex validation*
+  - with `/^[a-zA-Z0-9_]{3,30}$/` enforced on usernames, along with email formats and name lengths.
+
+### Files
+
+- [upload.middleware.ts](../backend/src/middleware/upload.middleware.ts)
+- [fileSignature.util.ts](../backend/src/utils/fileSignature.util.ts)
+- [system.test.ts](../backend/test/unit/system.test.ts)
+- `Multer` safely parses incoming `multipart/form-data` streams, restricting file types to `image/jpeg`, `image/png`, and `image/webp` via header checks, while enforcing a strict 5 MB size limit.
+- *Magic Byte verification*
+  - prevents malicious files disguised as images (ex: a script renamed to `.png`)
+  - `fileSignature.util.ts` reads the raw binary buffer to verify true magic bytes.
+  - Invalid files are immediately unlinked (deleted from disk).
+- *Filename hashing:*
+  - filenames are randomized using `crypto.randomBytes(16)` to generate a secure 32-character hex hash
+  - completely neutralizing path traversal, collisions, and overwrites.
+
+## Account
+
+### Authentification
+- [auth.service.ts](../backend/src/modules/auth/auth.service.ts)
+- [mailer.ts](../backend/src/utils/mailer.ts)
+- [auth.test.ts](../backend/test/unit/auth.test.ts)
+- `nodemailer` handles HTML (verification, password resets) emails via  SMTP.
+- `jsonwebtoken` issues 24h session tokens containing `userId` and `username`.
+- Generates a secure 32-byte token with `crypto.randomBytes` for email validation and 1h password resets.
+- Validates credentials using `bcrypt.compare()` and blocks access if `is_verified` is false.
+
+### Management
+- [auth.service.ts](../backend/src/modules/auth/auth.service.ts)
+- *Registration* uses SQL transaction (`BEGIN`, `COMMIT`, `ROLLBACK`) for user creation and profile init, without leaving orphaned data.
+- Handles database queries for user lookups, token validation updates and credentials changes in a safe way.
+
+### Profile
+- [profiles.service.ts](../backend/src/modules/profiles/profiles.service.ts)
+- [profiles.controller.ts](../backend/src/modules/profiles/profiles.controller.ts)
+- [profiles.test.ts](../backend/test/unit/profiles.test.ts)
+- Sensitive fields like `email` and precise coordinates (`latitude`/`longitude`) are restricted and exposed ***only*** to the profile owner (`viewerId === userId`).
+- Profile updates enforcing birthdates calculate age dynamically and reject changes if the user is under 18 years old.
+- If a user updates their email, `is_verified` automatically resets to `false` and a fresh verification token is dispatched.
+- Automatically cleans, lowercases, deduplicates, and links profile tags through relational join tables (`profile_tags`).
+
+## User Engagement
+
+### Browsing
+
+- [browsing.service.ts](../backend/src/modules/browsing/browsing.service.ts)
+- [browsing.controller.ts](../backend/src/modules/browsing/browsing.controller.ts)
+- [browsing.test.ts](../backend/test/unit/browsing.test.ts)
+- *Discovery*:
+  - uses `isProfileComplete()` to enforce that users have a complete profile (bio, gender, orientation, location, and at least one profile picture) before accessing the feed.
+- *Filtering*:
+  - handled by `getBrowsingCandidates()` and `searchBrowsingCandidates()`
+  - filters two-way gender and sexual preference (treating unspecified preferences as bisexual by default)
+  - applies blocklist and self-exclusion checks
+  - processes query parameters for age ranges, fame bounds, maximum distance, and shared tags.
+- *Scoring*:
+  - uses `calculateMatchScore()` to rank candidates by match score descending.
+- *Sorting*:
+  - supports custom sorting parameters (`age`, `distance`, `fame`, `commonTags`) with configurable ascending or descending order.
+
+### Chat
+
+- [chat.service.ts](../backend/src/modules/chat/chat.service.ts)
+- [chat.gateway.ts](../backend/src/modules/chat/chat.gateway.ts)
+- [chat.controller.ts](../backend/src/modules/chat/chat.controller.ts)
+- *Real-Time*:
+  - uses native WebSockets via `ws` mounted on the main HTTP server at `/ws`
+  - authenticates incoming connections using query-string JWT tokens checked with `jwt.verify()`
+- *Security*:
+  - checks `checkMutualMatch()` before letting users send messages or view chat history
+  - stops unliked or blocked users from chatting
+- *Persistence*:
+  - saves all messages in the PostgreSQL database
+  - auto-marks unread messages as read when you fetch chat history
+  - broadcasts user online/offline status (`is_online`, `last_seen`)
+- *Conversations*:
+  - fetches a summary of all active chats for a user using `getUserConversations()` including last message, unread count, and match details
+  - checks mutual matches and active blocks
+  - uses PostgreSQL `LATERAL` queries to pull just the latest message and unread count for each person efficiently
+  - puts chats with the newest messages right at the top, then sorts alphabetically by username
+
+### Notifications
+
+- [notifications.service.ts](../backend/src/modules/notifications/notifications.service.ts)
+- [notifications.controller.ts](../backend/src/modules/notifications/notifications.controller.ts)
+- *Delivery*:
+  - sends real-time alerts (profile views, likes, matches, messages) instantly over active `ws` connections using `sendNotification()`
+- *Persistence*:
+  - saves notification history in PostgreSQL using `createNotification()`
+  - keeps track of read and unread statuses for each user
+
+### Interactions
+
+- [interactions.service.ts](../backend/src/modules/interactions/interactions.service.ts)
+- [interactions.controller.ts](../backend/src/modules/interactions/interactions.controller.ts)
+- *Likes & Unlikes*:
+  - handles liking and unliking users using `likeUser()` and `unlikeUser()`
+  - automatically checks if the other person already liked you to trigger a mutual match and dispatch a notification
+- *Blocks & Unblocks*:
+  - lets users block or unblock others using `blockUser()` and `unblockUser()`
+  - instantly cuts off visibility, chat access, and browsing results between blocked accounts
+- *Match Status*:
+  - verifies if two users are mutually matched using `checkMutualMatch()`
+
+## Algorithms
+
+- [Harvesine](./HaversineFormula.md)
+- [MatchScore](./MatchScore.md)
+- [FameRating](./FameRating.md)
+
+## Testing

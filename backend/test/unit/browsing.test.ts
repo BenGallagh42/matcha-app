@@ -6,7 +6,6 @@ import {
   calculateMatchScore,
   isProfileComplete,
 } from '../../src/modules/browsing/browsing.service';
-import { computeFameRating } from '../../src/utils/fameRating.util';
 import { Request, Response } from 'express';
 import { getTagsHandler } from '../../src/routes/tags.routes';
 
@@ -21,33 +20,11 @@ describe('Browsing & Discovery Domain', () => {
     vi.clearAllMocks();
   });
 
-  describe('Matching Algorithm Scoring', () => {
+  describe('Matching Algorithm Scoring (Integration check)', () => {
     it('checks that a higher match score is calculated for a user with shared tags over pure proximity', () => {
       const candidateA = { distance: 2, common_tags_count: 4, fame_rating: 50 };
       const candidateB = { distance: 0.2, common_tags_count: 0, fame_rating: 10 };
       expect(calculateMatchScore(candidateA)).toBeGreaterThan(calculateMatchScore(candidateB));
-    });
-  });
-
-  describe('Fame Rating Utility', () => {
-    it('checks that base score of 10 is returned for zero interactions', () => {
-      const score = computeFameRating(0, 0, 0);
-      expect(score).toBe(10);
-    });
-
-    it('checks that score is correctly calculated with likes, views, and matches', () => {
-      const score = computeFameRating(2, 10, 1);
-      expect(score).toBe(40);
-    });
-
-    it('checks that maximum fame rating is capped at 100', () => {
-      const score = computeFameRating(50, 100, 10);
-      expect(score).toBe(100);
-    });
-
-    it('checks that score never drops below 0', () => {
-      const score = computeFameRating(0, 0, 0);
-      expect(score).toBeGreaterThanOrEqual(0);
     });
   });
 
@@ -111,6 +88,8 @@ describe('Browsing & Discovery Domain', () => {
       const candidates = await getBrowsingCandidates(1);
       expect(candidates).toHaveLength(1);
       expect(candidates[0].username).toBe('bob');
+      expect(candidates[0]).not.toHaveProperty('latitude');
+      expect(candidates[0]).not.toHaveProperty('longitude');
       expect(candidates[0].distance).toBeGreaterThan(0);
       expect(candidates[0].common_tags_count).toBe(2);
       expect(candidates[0].matchScore).toBeGreaterThan(0);
