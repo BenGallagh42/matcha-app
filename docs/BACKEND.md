@@ -2,6 +2,35 @@
 
 This is the backend, doing backend stuff.
 
+## Architecture
+
+```text
+src/
+├── config/              → Database connection & environment configuration
+├── db/                  → SQL schema and seeding scripts
+├── middleware/          → Auth, error handling, file upload
+├── modules/             → Feature-based modules (main business logic)
+│   ├── auth/
+│   ├── profiles/
+│   ├── browsing/
+│   ├── chat/
+│   ├── interactions/
+│   └── notifications/
+├── routes/              → Additional shared routes (ex: tags)
+├── utils/               → Pure utility functions (distance, fame rating, password, etc.)
+├── validators/          → Input validation
+├── app.ts               → Express app setup
+└── server.ts            → Server entry point + WebSocket initialization
+```
+
+### Key Design Decisions
+
+- **Feature modules**: One folder per domain (`controller` + `service` + `routes`)
+- **Separation of concerns**: Controllers handle HTTP, services contain business logic, utils stay pure and reusable
+- **No ORM allowed**: Raw SQL with parameterized queries via `node-postgres`
+- **Real-time**: Native WebSockets integrated for chat and notifications
+- **Security-first**: Centralized authentication middleware and magic-byte file validation
+
 ## Backend Tech Stack
 
 | Component | Technology | Description |
@@ -159,3 +188,5 @@ This is the backend, doing backend stuff.
 - [Harvesine](./HaversineFormula.md)
 - [MatchScore](./MatchScore.md)
 - [FameRating](./FameRating.md)
+
+## Testing
