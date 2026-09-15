@@ -46,7 +46,7 @@ export async function sendMessage(senderId: number, receiverId: number, content:
       'You received a new message'
     );
   } catch (err) {
-    // Graceful fallback for mocked test environments
+    // fallback for mocked test environments
   }
 
   return message;
@@ -87,6 +87,7 @@ export async function updateUserOnlineStatus(userId: number, isOnline: boolean):
   );
 }
 
+// `LATERAL` is essentially a for-loop inside the SQL query
 export async function getUserConversations(userId: number): Promise<ConversationSummary[]> {
   const query = `
     WITH mutual_matches AS (

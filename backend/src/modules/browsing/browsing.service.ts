@@ -66,16 +66,11 @@ export function calculateMatchScore(candidate: {
   common_tags_count: number;
   fame_rating: number;
 }): number {
-  // handles distance score (0 - 100): exponential decay prioritizing nearby profiles
+
   const distanceScore = Math.max(0, 100 * Math.exp(-candidate.distance / 25));
-
-  // handles shared tags score (0 - 100): 25 points per shared tag, capped at 4+ tags
   const tagScore = Math.min(100, candidate.common_tags_count * 25);
-
-  // handles fame rating score (0 - 100): normalized fame scale
   const fameScore = Math.min(100, Math.max(0, candidate.fame_rating));
 
-  // handles component weight distribution: 45% Distance, 35% Shared Tags, 20% Fame Rating
   const WEIGHT_DISTANCE = 0.45;
   const WEIGHT_TAGS = 0.35;
   const WEIGHT_FAME = 0.20;
@@ -86,7 +81,6 @@ export function calculateMatchScore(candidate: {
     fameScore * WEIGHT_FAME
   );
 }
-// check docs/algo.md for more details
 
 // handles verifying if a user profile is complete enough for discovery browsing
 export async function isProfileComplete(userId: number): Promise<boolean> {
