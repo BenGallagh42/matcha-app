@@ -240,13 +240,14 @@ export async function getBrowsingCandidates(
   }
 
   // handles mapping raw rows to candidates, computing distance and match score
+  // handles mapping raw rows to candidates, computing distance and match score
   let candidates = candidateRes.rows
     .map((candidate: CandidateRow): BrowsingCandidate => {
       const parsedLat = parseFloat(String(candidate.latitude));
       const parsedLng = parseFloat(String(candidate.longitude));
       const parsedFame = parseFloat(String(candidate.fame_rating));
 
-      const distance = calculateDistanceKm(
+      const rawDistance = calculateDistanceKm(
         currentUser.latitude,
         currentUser.longitude,
         parsedLat,
@@ -254,10 +255,12 @@ export async function getBrowsingCandidates(
       );
 
       const matchScore = calculateMatchScore({
-        distance,
+        distance: rawDistance,
         common_tags_count: candidate.common_tags_count,
         fame_rating: parsedFame,
       });
+
+      const distance = Math.round(rawDistance * 10) / 10;
 
       const { latitude: _lat, longitude: _lng, ...rest } = candidate;
       return {
