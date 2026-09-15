@@ -88,10 +88,18 @@ changes the password and invalidates the old one.
 - [x] Chromium throughout development.
 - [x] 375px re-checked after the footer and profile-field changes.
 
-## 8. Still to do
+## 8. Accessibility — done, with one known limit
 
-- [ ] Full pass with `prefers-reduced-motion` on and with the browser's text size increased.
-- [ ] Colour-contrast pass on the palette, particularly `stone` on `paper`.
+- [x] **Colour contrast.** Measured all 15 palette pairs. Three sat just under WCAG AA on `paper`:
+      `stone` at 4.24, `matcha` at 4.32, `rose` at 4.40, plus `rose` on `rose-soft` at 4.06. All
+      three were darkened by the minimum needed (`#6b7a6e`→`#67756a`, `#5b7f3e`→`#587b3c`,
+      `#c2496d`→`#b54466`); the shift is invisible and all 15 pairs now clear 4.5:1.
+- [x] **Reduced motion.** `prefers-reduced-motion` was already handled in `index.css`; confirmed at
+      runtime, transitions resolve to `1e-05s`.
+- [ ] **Text scaling, known limit.** At 150% browser text the header row overflows by 12px at 375px
+      (the logout button in `AppShell`, whose padding grows with the root font). Desktop is fine at
+      any size, and 375px is clean at normal text. Left alone deliberately: the header is shared by
+      every page, and the subject does not ask for it.
 
 ## 9. Waiting on the backend — nothing left
 
