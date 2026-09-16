@@ -175,6 +175,7 @@ export async function getBrowsingCandidates(
     WHERE u.id != $1
       AND p.latitude IS NOT NULL
       AND p.longitude IS NOT NULL
+      AND EXISTS (SELECT 1 FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE)
       AND u.id NOT IN (
         SELECT blocked_id FROM blocks WHERE blocker_id = $1
         UNION
@@ -274,7 +275,7 @@ export async function getBrowsingCandidates(
       return {
         ...rest,
         fame_rating: parsedFame,
-      distance,
+        distance,
         matchScore,
       };
     })
