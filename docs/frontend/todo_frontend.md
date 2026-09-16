@@ -12,7 +12,7 @@ Stack: React 18 + TypeScript + Vite + Tailwind v4 + react-router-dom 6, native b
 `@phosphor-icons/react`.
 
 Decision that has held throughout: **the frontend adapts to the backend as it exists.** Where
-something genuinely has to change server-side it goes in [todo_backend.md](todo_backend.md).
+something genuinely has to change server-side it goes in [todo_backend.md](../backend/todo_backend.md).
 
 ---
 

@@ -1,0 +1,149 @@
+# Frontend
+
+Revision notes for the defence. Every section answers a question an evaluator can reasonably ask,
+and explains *why* the choice was made — that is what gets marked, not the syntax.
+
+---
+
+## Architecture
+
+```
+main.tsx            mounts React in StrictMode
+  App.tsx           ErrorBoundary > BrowserRouter > AuthProvider > SocketProvider
+                    > NotificationsProvider > Routes
+    AppShell        header, main, footer, mobile tab bar
+    pages/          one file per route
+    components/     shared UI
+    context/        app-wide state (auth, socket, notifications)
+    api/            one module per backend area, plus the single request path
+    lib/            pure helpers (validation, time, distance, geocoding, tags)
+    types/          wire types and app types
+```
+
+**Why the provider order is not arbitrary.** `ErrorBoundary` is outermost so it catches a render
+crash from anything below. `BrowserRouter` comes next because the route guards need to read and
+change the URL. `AuthProvider` precedes `SocketProvider` because the socket cannot open until we
+know who the user is. `SocketProvider` sits **above** `Routes`, so the connection survives
+navigation — a socket owned by the chat page would die the moment you left it, and the subject
+requires messages and notifications to arrive from **any** page.
+
+## Tech stack
+
+| Choice | Why |
+| --- | --- |
+| React 18 + TypeScript | Types catch wire-shape mistakes at compile time, which matters with a hand-written API |
+| Vite 5 | Instant dev server, and its proxy gives the browser one origin for `/api`, `/uploads` and `/ws` |
+| Tailwind CSS 4 | CSS-first `@theme`, no config file. Design tokens live in `index.css` |
+| React Router 6 | Route guards as wrapper routes rather than checks scattered in pages |
+| Native `WebSocket` | The backend runs raw `ws`. Socket.IO is a different wire protocol and cannot talk to it |
+| `@phosphor-icons/react` | One icon family, consistent weight |
+
+**No state library.** Three contexts cover everything app-wide; anything else is local to a page.
+Adding Redux here would be ceremony without a problem to solve.
+
+## The API layer
+
+Every request goes through one function in [`api/client.ts`](../../frontend/src/api/client.ts). It
+prefixes the base URL, builds the query string, attaches the JWT, and turns **two different error
+shapes** into one `ApiError`:
+
+- `{ error: "message" }` — almost every endpoint
+- `{ errors: { field: "message" } }` — register and login only
+
+`ApiError` carries `status`, `request` (e.g. `"POST /api/auth/login"`), `fieldErrors` and `details`.
+That is why no screen ever shows "something went wrong": the message always names what failed.
+
+**The 401 rule.** A 401 on a request that carried a token means the token is dead, so the client
+calls a central handler that logs out once. It deliberately skips `/api/auth/*`, because login
+answers 401 for a wrong password and a failed login must not destroy an existing session.
+
+**FormData gets no `Content-Type`.** The browser has to set its own multipart boundary; setting the
+header by hand breaks photo uploads.
+
+## The three contexts
+
+| Context | Holds | Key detail |
+| --- | --- | --- |
+| `AuthContext` | session, current user | Three states — `loading`, `authenticated`, `anonymous` |
+| `SocketContext` | one WebSocket, who is online | Reconnects with backoff; no retry on close 4001/4002 |
+| `NotificationsContext` | unread notifications, unread messages | Two separate counts, from two sources |
+
+**Why `loading` matters.** On a page refresh we hold a token but do not yet know if it is still
+valid. Without a third state the app would flash the login page before deciding the user was signed
+in after all.
+
+**Why a token is only discarded on a real 401.** A network error means the backend is down.
+Throwing away a valid token over a temporary outage would log the user out for nothing.
+
+**Why two unread counts.** Notifications are their own table. Unread messages are the sum of
+`unreadCount` across conversations. A message raises both, but only the conversation count clears
+when you open the thread — which is the behaviour the Messages badge should follow.
+
+## Routing and guards
+
+Three questions, in order, in [`ProtectedRoute`](../../frontend/src/components/ProtectedRoute.tsx):
+
+1. Do we know who this is yet? → wait, do not guess
+2. Are they signed in? → if not, `/login`, remembering where they were headed
+3. Is the profile complete? → if not, `/profile/setup`
+
+Step 3 exists because the backend refuses to serve candidates until gender, orientation, biography,
+coordinates and an avatar all exist. `isProfileComplete()` in `AuthContext` mirrors the server's
+rule exactly — if the two disagreed, the user would be sent to a page that answers 400.
+
+`/profile/setup` is guarded with `requireCompleteProfile={false}`, otherwise it would redirect to
+itself forever. `/verify-email` and `/reset-password` are reachable signed in **or** out, because
+they are opened from an email.
+
+## Realtime
+
+One socket, opened when authenticated, closed on logout. Frames are validated before the app trusts
+them — an unknown or malformed frame is reported and skipped, never allowed to crash the connection.
+
+- `chat_message` — a message, in either direction
+- `notification:received` — any of the five notification types
+- `user_status` — someone connected or disconnected
+- `error` — the server refused a live action
+
+**Reconnection:** backoff `1s, 2s, 4s, 8s, 15s`. Close codes **4001** (token missing) and **4002**
+(token invalid) are permanent, so those log out instead of retrying — retrying would loop forever on
+a token that will never be accepted.
+
+**A message that arrives for the thread you are already reading** triggers a history refetch, purely
+for its server-side read side-effect: the server only marks a thread read while serving its history,
+so without this the badge would keep counting a message plainly on screen.
+
+## Subject requirements and where they live
+
+| Requirement | Where |
+| --- | --- |
+| Register, verify by email, login, reset password | `pages/RegisterPage`, `VerifyEmailPage`, `LoginPage`, `ForgotPasswordPage`, `ResetPasswordPage` |
+| Logout from any page in one click | `AppShell` header and mobile tab bar |
+| Extended profile, 5 photos, tags, GPS | `ProfileSetupPage` + `PhotoManager`, `TagInput`, `LocationPicker` |
+| Fame rating, who viewed, who liked | `MyProfilePage` |
+| Suggestions ranked on three criteria | `BrowsePage` — sorting is a user override on top of the server's score |
+| Advanced search | `SearchPage` |
+| Like / unlike / block / report | `UserProfilePage` |
+| Realtime chat | `ChatPage` + `MessageThread` |
+| Notifications from any page | `NotificationBell` + `NotificationsContext` |
+
+## Things worth being able to defend
+
+**Why sorting sends no `sortBy` for "Best match".** The server computes a composite score
+(45% distance, 35% shared tags, 20% fame). Sending an explicit `sortBy` overrides it with a
+single-field sort. So "Best match" deliberately sends nothing and lets the server's ranking stand.
+
+**Why the profile page never refetches after a like.** Fetching a profile records a visit
+server-side and feeds the target's fame rating. Refetching after every action would count phantom
+views. Each action returns enough to update state locally instead.
+
+**Why pagination offset is not in the URL.** Filters are in the URL so refresh, back and sharing
+work. How far you have scrolled is not part of what you searched for.
+
+**Why coordinates are rounded before the geocoder.** The user consented to *this app* knowing where
+they are. That is not consent for OpenStreetMap to know. Three decimals is about 110 m — enough to
+name a neighbourhood, which is all the lookup is for.
+
+**Why `localStorage` for the JWT.** The backend returns the token in the login response body rather
+than setting a cookie, so an httpOnly cookie is not available. The defence against theft is not
+shipping an XSS: React escapes everything it renders and `dangerouslySetInnerHTML` is never used.

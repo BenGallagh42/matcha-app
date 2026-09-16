@@ -1,0 +1,198 @@
+# Manual test checklist
+
+Everything to click through in a browser before and during the defence, grouped by feature. Each
+line says what to do and what should happen.
+
+---
+
+## Setup
+
+Two accounts are needed for anything involving two people. **Use two different browsers** (or one
+normal window and one private window) — two tabs of the same browser share `localStorage`, so the
+second login replaces the first.
+
+```
+make fclean && make          # from a clean state; prints the URL when it finishes
+```
+
+- [ ] `make` ends with the banner and a clickable URL on the port from `.env`
+- [ ] `make status` reports **500 profiles** and **0 online**
+
+Seeded accounts: `seed_user_<n>@example.com`, password `Password123!`, all verified.
+
+**Keep the browser console open for the whole defence.** One error, warning or 5xx counts as a
+crash.
+
+---
+
+## 1. Security
+
+- [ ] Log in with password `blabla' OR 1='1` → refused, no crash
+- [ ] Log in with username `' OR 1=1 --` → refused
+- [ ] `make db-psql` then `SELECT password_hash FROM users LIMIT 1;` → starts `$2b$10$`, 60 chars
+- [ ] Register with password `password` → rejected as too common
+- [ ] Put `<script>alert(1)</script>` in your biography, save, view your profile → shown as plain
+      text, no alert
+- [ ] Try uploading a `.txt` renamed to `.png` → rejected
+
+## 2. Registration and email verification
+
+- [ ] Register asks for email, username, first name, last name, password
+- [ ] A weak password is refused, and the checklist shows which rules are unmet
+- [ ] A duplicate email or username is refused with a message naming the field
+- [ ] After registering, **log in before clicking the link** → refused with
+      "Please verify your email address before logging in"
+- [ ] Open the link from the email → "Email confirmed"
+- [ ] Open the **same link again** → explains the link works once; the account is still usable
+- [ ] Log in → succeeds, lands on profile setup
+
+## 3. Login, logout, password reset
+
+- [ ] Log in with the **username** → works
+- [ ] Log in with the **email** → works
+- [ ] Wrong password → refused, existing session elsewhere is unaffected
+- [ ] Log out is one click, from **every** page (header on desktop, tab bar on mobile)
+- [ ] After logout, going back to `/browse` redirects to login
+- [ ] "Forgot your password" → same confirmation message whether or not the address exists
+- [ ] Open the reset link, set a new password → works; the **old** password no longer does
+
+## 4. Extended profile
+
+- [ ] Gender, sexual orientation, biography, tags, birthdate all save
+- [ ] First name, last name and email can be changed at any time
+- [ ] The checklist at the top shows exactly what is still missing
+- [ ] Browsing is blocked until the profile is complete, and the redirect explains why
+- [ ] Leaving a required field empty focuses the **first** one in visual order
+- [ ] A biography over 500 characters is refused
+- [ ] A birthdate under 18 is refused
+- [ ] Tags: typing offers suggestions from tags **other people already use**
+- [ ] The same tag cannot be added twice
+
+## 5. Photos
+
+- [ ] Upload up to **5** photos; the sixth is refused
+- [ ] Set any photo as the profile picture; the badge moves
+- [ ] Delete a photo
+- [ ] Deleting the **last** photo asks for confirmation first and explains the consequence
+- [ ] A file over 5 MB is refused with a specific message
+- [ ] A non-image file is refused
+
+## 6. Location
+
+- [ ] "Use my location" triggers the browser's own permission prompt
+- [ ] Accepting fills in the place name
+- [ ] **Refusing** shows a specific message and offers manual entry
+- [ ] Searching a city works; picking one saves it
+- [ ] With no network the built-in city list still works
+- [ ] The location can be changed later and the change sticks after a reload
+
+## 7. Suggestions (browse)
+
+- [ ] `/browse` shows profiles on first load
+- [ ] Every suggestion matches your orientation (a straight woman sees only men, and so on)
+- [ ] Someone with an unset orientation is treated as bisexual
+- [ ] You never see yourself
+- [ ] "Best match" is the default and is **not** a single-field sort — be ready to explain the
+      45% distance / 35% tags / 20% fame score
+- [ ] The counter shows the **total**, not the page size
+- [ ] "Show more" appends the next 20, with no duplicates
+- [ ] Filters by age, fame and distance all narrow the list
+- [ ] Clearing filters restores the full list
+- [ ] Refreshing the page keeps the filters (they live in the URL)
+- [ ] The browser's back button returns to the previous filter set
+
+## 8. Search
+
+- [ ] `/search` starts empty until a criterion is set
+- [ ] Age range, fame range, location and tags each work
+- [ ] Combining several narrows further
+- [ ] Results can be sorted by age, location, fame and tags
+- [ ] The sort label matches the result (ascending says so)
+
+## 9. Another user's profile
+
+- [ ] Shows gender, orientation, biography, tags, fame, photos, age, distance
+- [ ] **Never** shows their email address
+- [ ] Shows "Online now" or the date and time of their last connection
+- [ ] Opening the profile records a visit — check it appears in **their** Visitors tab
+- [ ] Opening the same profile twice does not record four visits
+- [ ] A bad URL like `/users/999999999` shows "not valid", no crash, no 5xx
+
+## 10. Likes, matches, unlike
+
+With two browsers, A and B.
+
+- [ ] Without a profile picture, the Like button is disabled **and says why**
+- [ ] A likes B → B gets a **like** notification within 10 seconds, without reloading
+- [ ] B's profile of A shows that A liked them
+- [ ] B likes A back → both get a **match** notification, the button reads "Like back" beforehand
+- [ ] Once matched, a "Message" action appears for both
+- [ ] A reloads the page → the like is still shown (it survives a refresh)
+- [ ] A removes the like → B gets an **unlike** notification
+- [ ] The conversation disappears for **both**, and the old messages are unreachable for both
+- [ ] A no longer appears in B's Likes tab
+
+## 11. Block and report
+
+- [ ] A blocks B → confirmation first, saying what cannot be undone
+- [ ] B disappears from A's suggestions **and** from A's search results
+- [ ] The conversation disappears for both
+- [ ] B can no longer like A — the action is refused with a clear message
+- [ ] B's visit to A's profile records nothing and raises no notification
+- [ ] A returns to B's profile → sees "You blocked …", with **Unblock** instead of Block, and no
+      Like action
+- [ ] A unblocks → Like and Block come back, B reappears in suggestions
+- [ ] Report a profile as a fake account → confirmation, then acknowledgement
+- [ ] `make db-psql` then `SELECT count(*) FROM reports;` → the row is there
+
+## 12. Chat
+
+Two browsers, both accounts matched.
+
+- [ ] Both see the conversation in `/chat`
+- [ ] B keeps the thread open; A sends a message → **it appears on B's screen without a reload**
+- [ ] B replies → appears on A's screen
+- [ ] The unread badge is visible from **any** page, not only from chat
+- [ ] Opening the thread clears the badge
+- [ ] A message received while the thread is **already open** does not leave a phantom unread
+- [ ] Reloading keeps the whole history
+- [ ] The conversation list is ordered most recent first
+- [ ] An empty message cannot be sent
+- [ ] Opening `/chat/<someone you are not matched with>` shows the empty state, not an error
+
+## 13. Notifications
+
+All five, each within 10 seconds and without reloading:
+
+- [ ] Received a like
+- [ ] Received a profile visit
+- [ ] Received a message
+- [ ] A liked user liked back (match)
+- [ ] A connected user removed their like
+- [ ] The bell badge is visible from every page
+- [ ] Opening the panel marks everything read and the badge clears
+- [ ] Clicking a notification opens the right profile or conversation
+
+## 14. Presence (online / offline)
+
+- [ ] A logs in → B sees A as online
+- [ ] A logs out → B sees A offline with a last-seen time
+- [ ] A opens a **second tab** → still online, and **both tabs receive messages**
+- [ ] A closes one of the two tabs → still online, the other tab still receives
+- [ ] A closes the last tab → offline
+- [ ] Reloading a page does not flip the user offline
+
+## 15. Compatibility and layout
+
+- [ ] The whole run repeated in **Firefox** — no errors, no warnings
+- [ ] At **375px**: no horizontal scrolling on any page
+- [ ] At 375px the bottom tab bar replaces the header nav, and every target is comfortably tappable
+- [ ] Chat becomes a single pane on mobile and two panes from 1024px up
+- [ ] The 404 page appears for an unknown URL, signed in and signed out
+
+## 16. Error handling
+
+- [ ] `docker compose stop backend`, then try any action → a specific message saying the server is
+      unreachable, not a blank screen
+- [ ] `docker compose start backend` → the live connection comes back on its own
+- [ ] No action anywhere produces a blank page or an unexplained failure

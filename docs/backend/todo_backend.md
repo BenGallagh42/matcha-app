@@ -2,7 +2,7 @@
 
 ## 1. Changing an email takes effect before it is confirmed
 
-[profiles.service.ts:203](../backend/src/modules/profiles/profiles.service.ts) swaps the address and
+[profiles.service.ts:203](../../backend/src/modules/profiles/profiles.service.ts) swaps the address and
 drops the account back to unverified in the same statement:
 
 ```sql
@@ -60,7 +60,7 @@ Around four lines. Answer 403 or 404; the frontend already renders "Profile unav
 ## 4. A profile too incomplete to use the site is still shown to everyone else
 
 The completeness gate at
-[browsing.service.ts:98](../backend/src/modules/browsing/browsing.service.ts) counts avatars for
+[browsing.service.ts:98](../../backend/src/modules/browsing/browsing.service.ts) counts avatars for
 `$1` — the **viewer** — never for the candidates. Measured on a user with zero pictures:
 
 ```

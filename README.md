@@ -76,12 +76,21 @@ profiles, and the site must be usable on mobile with no console errors.
 
 ## Documentation
 
-- [docs/BACKEND.md](docs/BACKEND.md) — backend architecture and design decisions
-- [docs/ENDPOINTS.md](docs/ENDPOINTS.md) — the HTTP API
-- [docs/MATCHING.md](docs/MATCHING.md) — how suggestions are ranked
-- [docs/MatchScore.md](docs/MatchScore.md), [docs/FameRating.md](docs/FameRating.md),
-  [docs/HaversineFormula.md](docs/HaversineFormula.md) — the individual algorithms
-- [docs/DEVOPS.md](docs/DEVOPS.md) — containers and tooling
+- [docs/CHECKLIST.md](docs/CHECKLIST.md) — every manual browser test, grouped by feature
+
+**Backend** — [docs/backend/](docs/backend/)
+
+- [BACKEND.md](docs/backend/BACKEND.md) — architecture and design decisions
+- [ENDPOINTS.md](docs/backend/ENDPOINTS.md) — the HTTP API
+- [MATCHING.md](docs/backend/MATCHING.md) — how suggestions are ranked, with
+  [MatchScore.md](docs/backend/MatchScore.md), [FameRating.md](docs/backend/FameRating.md) and
+  [HaversineFormula.md](docs/backend/HaversineFormula.md) for the individual algorithms
+- [DEVOPS.md](docs/backend/DEVOPS.md) — containers and tooling
+
+**Frontend** — [docs/frontend/](docs/frontend/)
+
+- [FRONTEND.md](docs/frontend/FRONTEND.md) — architecture, state, routing, realtime
+- [DESIGN.md](docs/frontend/DESIGN.md) — design system, palette, accessibility
 
 ## Contributions
 

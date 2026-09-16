@@ -1,7 +1,7 @@
 # How matching works
 
 Written from the code, not from intent. Everything below is what
-[browsing.service.ts](../backend/src/modules/browsing/browsing.service.ts) actually does today,
+[browsing.service.ts](../../backend/src/modules/browsing/browsing.service.ts) actually does today,
 with the gaps against the subject called out at the end.
 
 Two stages: an **eligibility** stage that decides who may appear at all, then a **ranking** stage
@@ -125,7 +125,7 @@ suggestions, precisely to push people onto the same rows.
 
 ### Fame rating
 
-Defined in [fameRating.util.ts](../backend/src/utils/fameRating.util.ts):
+Defined in [fameRating.util.ts](../../backend/src/utils/fameRating.util.ts):
 
 ```
 fame = 10 + (likes received × 5) + (profile views × 1) + (mutual matches × 10)
@@ -139,7 +139,7 @@ a mutual match is worth ten views, because it is a far stronger signal that some
 
 ### Distance
 
-[distance.util.ts](../backend/src/utils/distance.util.ts) implements the Haversine formula, which
+[distance.util.ts](../../backend/src/utils/distance.util.ts) implements the Haversine formula, which
 gives great-circle distance between two points on a sphere, with an Earth radius of 6371 km. The
 result is rounded to one decimal place in kilometres.
 

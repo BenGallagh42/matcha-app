@@ -46,9 +46,9 @@ src/
 
 ### Passwords
 
-- [password.util.ts](../backend/src/utils/password.util.ts)
-- [forbiddenPasswords.ts](../backend/src/utils/forbiddenPasswords.ts)
-- [auth.test.ts](../backend/test/unit/auth.test.ts)
+- [password.util.ts](../../backend/src/utils/password.util.ts)
+- [forbiddenPasswords.ts](../../backend/src/utils/forbiddenPasswords.ts)
+- [auth.test.ts](../../backend/test/unit/auth.test.ts)
 - `bcrypt` hashes all user passwords before they reach the database.
 - `SALT_ROUNDS`: controls how many times the hashing algorithm repeats its work.
     - Makes cracking a password slower and harder.
@@ -61,8 +61,8 @@ src/
 
 ### SQL Injection
 
-- [db.ts](../backend/src/config/db.ts)
-- [auth.service.ts](../backend/src/modules/auth/auth.service.ts)
+- [db.ts](../../backend/src/config/db.ts)
+- [auth.service.ts](../../backend/src/modules/auth/auth.service.ts)
 - `node-postgres`: every database query uses parameterized queries (`$1`, `$2`, etc.), ensuring all inputs are treated strictly as plain text rather than executable SQL commands.
 - Trying payloads like `blabla OR 1='1` in forms is treated as a literal search string, stopping SQL injection.
 - No raw query string concatenation is used anywhere in the codebase.
@@ -71,9 +71,9 @@ src/
 
 ### XSS & Input
 
-- [app.ts](../backend/src/app.ts)
-- [auth.validators.ts](../backend/src/validators/auth.validators.ts)
-- [auth.test.ts](../backend/test/unit/auth.test.ts)
+- [app.ts](../../backend/src/app.ts)
+- [auth.validators.ts](../../backend/src/validators/auth.validators.ts)
+- [auth.test.ts](../../backend/test/unit/auth.test.ts)
 - `Helmet` via `app.use(helmet())` automatically configures secure HTTP headers (`X-Content-Type-Options: nosniff`) to shield the app.
 - *XSS (Cross-Site Scripting):*
   - is a vulnerability where attackers inject malicious client-side scripts into web pages viewed by other users.
@@ -83,9 +83,9 @@ src/
 
 ### Files
 
-- [upload.middleware.ts](../backend/src/middleware/upload.middleware.ts)
-- [fileSignature.util.ts](../backend/src/utils/fileSignature.util.ts)
-- [system.test.ts](../backend/test/unit/system.test.ts)
+- [upload.middleware.ts](../../backend/src/middleware/upload.middleware.ts)
+- [fileSignature.util.ts](../../backend/src/utils/fileSignature.util.ts)
+- [system.test.ts](../../backend/test/unit/system.test.ts)
 - `Multer` safely parses incoming `multipart/form-data` streams, restricting file types to `image/jpeg`, `image/png`, and `image/webp` via header checks, while enforcing a strict 5 MB size limit.
 - *Magic Byte verification*
   - prevents malicious files disguised as images (ex: a script renamed to `.png`)
@@ -98,23 +98,23 @@ src/
 ## Account
 
 ### Authentification
-- [auth.service.ts](../backend/src/modules/auth/auth.service.ts)
-- [mailer.ts](../backend/src/utils/mailer.ts)
-- [auth.test.ts](../backend/test/unit/auth.test.ts)
+- [auth.service.ts](../../backend/src/modules/auth/auth.service.ts)
+- [mailer.ts](../../backend/src/utils/mailer.ts)
+- [auth.test.ts](../../backend/test/unit/auth.test.ts)
 - `nodemailer` handles HTML (verification, password resets) emails via  SMTP.
 - `jsonwebtoken` issues 24h session tokens containing `userId` and `username`.
 - Generates a secure 32-byte token with `crypto.randomBytes` for email validation and 1h password resets.
 - Validates credentials using `bcrypt.compare()` and blocks access if `is_verified` is false.
 
 ### Management
-- [auth.service.ts](../backend/src/modules/auth/auth.service.ts)
+- [auth.service.ts](../../backend/src/modules/auth/auth.service.ts)
 - *Registration* uses SQL transaction (`BEGIN`, `COMMIT`, `ROLLBACK`) for user creation and profile init, without leaving orphaned data.
 - Handles database queries for user lookups, token validation updates and credentials changes in a safe way.
 
 ### Profile
-- [profiles.service.ts](../backend/src/modules/profiles/profiles.service.ts)
-- [profiles.controller.ts](../backend/src/modules/profiles/profiles.controller.ts)
-- [profiles.test.ts](../backend/test/unit/profiles.test.ts)
+- [profiles.service.ts](../../backend/src/modules/profiles/profiles.service.ts)
+- [profiles.controller.ts](../../backend/src/modules/profiles/profiles.controller.ts)
+- [profiles.test.ts](../../backend/test/unit/profiles.test.ts)
 - Sensitive fields like `email` and precise coordinates (`latitude`/`longitude`) are restricted and exposed ***only*** to the profile owner (`viewerId === userId`).
 - Profile updates enforcing birthdates calculate age dynamically and reject changes if the user is under 18 years old.
 - If a user updates their email, `is_verified` automatically resets to `false` and a fresh verification token is dispatched.
@@ -124,9 +124,9 @@ src/
 
 ### Browsing
 
-- [browsing.service.ts](../backend/src/modules/browsing/browsing.service.ts)
-- [browsing.controller.ts](../backend/src/modules/browsing/browsing.controller.ts)
-- [browsing.test.ts](../backend/test/unit/browsing.test.ts)
+- [browsing.service.ts](../../backend/src/modules/browsing/browsing.service.ts)
+- [browsing.controller.ts](../../backend/src/modules/browsing/browsing.controller.ts)
+- [browsing.test.ts](../../backend/test/unit/browsing.test.ts)
 - *Discovery*:
   - uses `isProfileComplete()` to enforce that users have a complete profile (bio, gender, orientation, location, and at least one profile picture) before accessing the feed.
 - *Filtering*:
@@ -141,9 +141,9 @@ src/
 
 ### Chat
 
-- [chat.service.ts](../backend/src/modules/chat/chat.service.ts)
-- [chat.gateway.ts](../backend/src/modules/chat/chat.gateway.ts)
-- [chat.controller.ts](../backend/src/modules/chat/chat.controller.ts)
+- [chat.service.ts](../../backend/src/modules/chat/chat.service.ts)
+- [chat.gateway.ts](../../backend/src/modules/chat/chat.gateway.ts)
+- [chat.controller.ts](../../backend/src/modules/chat/chat.controller.ts)
 - *Real-Time*:
   - uses native WebSockets via `ws` mounted on the main HTTP server at `/ws`
   - authenticates incoming connections using query-string JWT tokens checked with `jwt.verify()`
@@ -162,8 +162,8 @@ src/
 
 ### Notifications
 
-- [notifications.service.ts](../backend/src/modules/notifications/notifications.service.ts)
-- [notifications.controller.ts](../backend/src/modules/notifications/notifications.controller.ts)
+- [notifications.service.ts](../../backend/src/modules/notifications/notifications.service.ts)
+- [notifications.routes.ts](../../backend/src/modules/notifications/notifications.routes.ts)
 - *Delivery*:
   - sends real-time alerts (profile views, likes, matches, messages) instantly over active `ws` connections using `sendNotification()`
 - *Persistence*:
@@ -172,8 +172,8 @@ src/
 
 ### Interactions
 
-- [interactions.service.ts](../backend/src/modules/interactions/interactions.service.ts)
-- [interactions.controller.ts](../backend/src/modules/interactions/interactions.controller.ts)
+- [interactions.service.ts](../../backend/src/modules/interactions/interactions.service.ts)
+- [interactions.controller.ts](../../backend/src/modules/interactions/interactions.controller.ts)
 - *Likes & Unlikes*:
   - handles liking and unliking users using `likeUser()` and `unlikeUser()`
   - automatically checks if the other person already liked you to trigger a mutual match and dispatch a notification
@@ -209,11 +209,11 @@ npx vitest
 
 | File | Domain | Total (119) |
 | --- | --- | --- |
-| [auth.test.ts](../backend/test/unit/auth.test.ts) | Authentication & Passwords | 18 |
-| [browsing.test.ts](../backend/test/unit/browsing.test.ts) | Discovery & Pagination | 14 |
-| [profiles.test.ts](../backend/test/unit/profiles.test.ts) | Profile Security & Privacy | 14 |
-| [interactions.test.ts](../backend/test/unit/interactions.test.ts) | Likes, Blocks & Moderation | 12 |
-| [system.test.ts](../backend/test/unit/system.test.ts) | WebSockets, Chat & Security | 28 |
-| [algorithms.test.ts](../backend/test/unit/algorithms.test.ts) | Pure Core Math | 20 |
-| [end-to-end.test.ts](../backend/test/unit/end-to-end.test.ts) | System Integration Flows | 6 |
-| [parseParamId.test.ts](../backend/test/unit/parseParamId.test.ts) | Parameter Strictness | 7 |
+| [auth.test.ts](../../backend/test/unit/auth.test.ts) | Authentication & Passwords | 18 |
+| [browsing.test.ts](../../backend/test/unit/browsing.test.ts) | Discovery & Pagination | 14 |
+| [profiles.test.ts](../../backend/test/unit/profiles.test.ts) | Profile Security & Privacy | 14 |
+| [interactions.test.ts](../../backend/test/unit/interactions.test.ts) | Likes, Blocks & Moderation | 12 |
+| [system.test.ts](../../backend/test/unit/system.test.ts) | WebSockets, Chat & Security | 28 |
+| [algorithms.test.ts](../../backend/test/unit/algorithms.test.ts) | Pure Core Math | 20 |
+| [end-to-end.test.ts](../../backend/test/unit/end-to-end.test.ts) | System Integration Flows | 6 |
+| [parseParamId.test.ts](../../backend/test/unit/parseParamId.test.ts) | Parameter Strictness | 7 |
