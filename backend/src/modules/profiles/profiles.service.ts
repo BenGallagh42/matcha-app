@@ -33,6 +33,17 @@ export async function getProfileByUserId(
   userId: number,
   viewerId?: number
 ): Promise<UserProfileData | null> {
+  // Item 3: Check if target user has blocked the viewer (One-directional block check)
+  if (viewerId !== undefined && viewerId !== userId) {
+    const blockCheck = await pool.query(
+      `SELECT 1 FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`,
+      [userId, viewerId]
+    );
+    if (blockCheck.rows.length > 0) {
+      throw new Error('Profile unavailable');
+    }
+  }
+
   const userRes = await pool.query(
     `SELECT u.id, u.username, u.email, u.first_name, u.last_name,
             p.gender, p.sexual_preference, p.biography, p.birthdate,
@@ -152,7 +163,7 @@ export async function updateProfile(
   try {
     await client.query('BEGIN');
 
-    // 1. Validate Birthdate (Must be 18+)
+    // Validate Birthdate (Must be 18+)
     if (data.birthdate !== undefined) {
       const birthDateObj = new Date(data.birthdate);
       if (isNaN(birthDateObj.getTime())) {
@@ -166,16 +177,24 @@ export async function updateProfile(
       }
     }
 
-    // 2. User Credentials & Email Uniqueness Check
-    let newVerificationToken: string | null = null;
-    let targetEmail: string | null = null;
+    // Validate Biography Length
+    if (data.biography !== undefined && data.biography !== null) {
+      if (data.biography.length > 500) {
+        throw new Error('Biography must not exceed 500 characters.');
+      }
+    }
 
-    if (data.firstName || data.lastName || data.email) {
+    // User Credentials & Pending Email Workflow
+    let newVerificationToken: string | null = null;
+    let tokenExpiresAt: Date | null = null;
+    let targetEmail: string | null = null;
+    let emailChanged = false;
+
+    if (data.firstName || data.lastName || data.email !== undefined) {
       const currentUserRes = await client.query(`SELECT email FROM users WHERE id = $1`, [userId]);
       const currentEmail = currentUserRes.rows[0]?.email;
 
-      let emailChanged = false;
-      if (data.email) {
+      if (data.email !== undefined) {
         targetEmail = data.email.trim().toLowerCase();
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(targetEmail)) {
@@ -184,7 +203,7 @@ export async function updateProfile(
 
         if (targetEmail !== currentEmail?.toLowerCase()) {
           const duplicateCheck = await client.query(
-            `SELECT id FROM users WHERE LOWER(email) = $1 AND id != $2`,
+            `SELECT id FROM users WHERE (LOWER(email) = $1 OR LOWER(pending_email) = $1) AND id != $2`,
             [targetEmail, userId]
           );
           if (duplicateCheck.rows.length > 0) {
@@ -193,6 +212,7 @@ export async function updateProfile(
 
           emailChanged = true;
           newVerificationToken = crypto.randomBytes(32).toString('hex');
+          tokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
         }
       }
 
@@ -200,22 +220,23 @@ export async function updateProfile(
         `UPDATE users
          SET first_name = COALESCE($1, first_name),
              last_name = COALESCE($2, last_name),
-             email = COALESCE($3, email),
-             is_verified = CASE WHEN $4 = TRUE THEN FALSE ELSE is_verified END,
-             verification_token = CASE WHEN $4 = TRUE THEN $5 ELSE verification_token END
-         WHERE id = $6`,
+             pending_email = CASE WHEN $3 = TRUE THEN $4 ELSE pending_email END,
+             verification_token = CASE WHEN $3 = TRUE THEN $5 ELSE verification_token END,
+             verification_token_expires_at = CASE WHEN $3 = TRUE THEN $6 ELSE verification_token_expires_at END
+         WHERE id = $7`,
         [
           data.firstName ? data.firstName.trim() : null,
           data.lastName ? data.lastName.trim() : null,
-          targetEmail,
           emailChanged,
+          targetEmail,
           newVerificationToken,
+          tokenExpiresAt,
           userId,
         ]
       );
     }
 
-    // 3. Profiles Table Upsert
+    // Profiles Table Upsert
     const isCustom = data.isCustomLocation ?? false;
 
     const lat = data.latitude !== undefined ? data.latitude : null;
@@ -247,7 +268,7 @@ export async function updateProfile(
       ]
     );
 
-    // 4. Tags Reset & Upsert
+    // Tags Reset & Upsert
     if (data.tags) {
       await client.query(`DELETE FROM profile_tags WHERE user_id = $1`, [userId]);
 
@@ -270,7 +291,7 @@ export async function updateProfile(
 
     await client.query('COMMIT');
 
-    // 5. Send Verification Email asynchronously if email changed
+    // Send Verification Email asynchronously to the NEW address if email changed
     if (newVerificationToken && targetEmail) {
       sendVerificationEmail(targetEmail, newVerificationToken).catch((err) => {
         console.error('Failed to send email verification update link:', err);
