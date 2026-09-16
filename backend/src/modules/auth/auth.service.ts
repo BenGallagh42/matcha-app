@@ -30,16 +30,17 @@ export async function registerUser(data: RegisterUserData): Promise<{ id: number
 
   const passwordHash = await hashPassword(data.password);
   const verificationToken = crypto.randomBytes(32).toString('hex');
+  const tokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
     const userRes = await client.query<{ id: number; email: string; username: string }>(
-      `INSERT INTO users (email, username, first_name, last_name, password_hash, verification_token)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO users (email, username, first_name, last_name, password_hash, verification_token, verification_token_expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id, email, username`,
-      [data.email, data.username, data.firstName, data.lastName, passwordHash, verificationToken]
+      [data.email, data.username, data.firstName, data.lastName, passwordHash, verificationToken, tokenExpiresAt]
     );
 
     const user = userRes.rows[0];
@@ -67,7 +68,15 @@ export async function registerUser(data: RegisterUserData): Promise<{ id: number
 
 export async function verifyEmailToken(token: string): Promise<void> {
   const result = await pool.query(
-    'UPDATE users SET is_verified = TRUE, verification_token = NULL WHERE verification_token = $1 RETURNING id',
+    `UPDATE users
+     SET email = COALESCE(pending_email, email),
+         pending_email = NULL,
+         is_verified = TRUE,
+         verification_token = NULL,
+         verification_token_expires_at = NULL
+     WHERE verification_token = $1
+       AND verification_token_expires_at > NOW()
+     RETURNING id`,
     [token]
   );
 
@@ -119,7 +128,9 @@ export async function requestPasswordReset(email: string): Promise<void> {
     return;
   }
 
-  const userId = result.rows[0].id;
+  const userId = result.rows.length > 0 ? result.rows[0].id : null;
+  if (!userId) return;
+
   const resetToken = crypto.randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
