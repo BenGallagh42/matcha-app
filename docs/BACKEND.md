@@ -190,3 +190,30 @@ src/
 - [FameRating](./FameRating.md)
 
 ## Testing
+
+```shell
+# in backend/
+
+# run all
+npm test
+
+# run single file
+npm test -- browsing.test.ts
+
+# run with details
+npm test -- --reporter verbose
+
+# run in watch mode (active development)
+npx vitest
+```
+
+| File | Domain | Total (119) |
+| --- | --- | --- |
+| [auth.test.ts](../backend/test/unit/auth.test.ts) | Authentication & Passwords | 18 |
+| [browsing.test.ts](../backend/test/unit/browsing.test.ts) | Discovery & Pagination | 14 |
+| [profiles.test.ts](../backend/test/unit/profiles.test.ts) | Profile Security & Privacy | 14 |
+| [interactions.test.ts](../backend/test/unit/interactions.test.ts) | Likes, Blocks & Moderation | 12 |
+| [system.test.ts](../backend/test/unit/system.test.ts) | WebSockets, Chat & Security | 28 |
+| [algorithms.test.ts](../backend/test/unit/algorithms.test.ts) | Pure Core Math | 20 |
+| [end-to-end.test.ts](../backend/test/unit/end-to-end.test.ts) | System Integration Flows | 6 |
+| [parseParamId.test.ts](../backend/test/unit/parseParamId.test.ts) | Parameter Strictness | 7 |
