@@ -8,6 +8,7 @@ const DOMAIN_ERROR_STATUS: Record<string, number> = {
   'You cannot like your own profile': 400,
   'You cannot unlike yourself': 400,
   'You cannot report yourself': 400,
+  'You have already reported this user': 409,
   'You cannot block yourself': 400,
   'You cannot unblock yourself': 400,
   'Cannot perform this action due to an active block': 403,
