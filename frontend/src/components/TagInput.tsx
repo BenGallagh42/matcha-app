@@ -8,8 +8,8 @@
  * rank for the other.
  *
  * So the suggestions are not decoration. They are what makes tags actually
- * reusable. There is no endpoint listing existing tags yet (raised in
- * docs/todo_backend.md), so the seeded set is offered until there is one.
+ * reusable: GET /api/tags returns every tag in use, and the seeded list is only
+ * the fallback for when that request fails.
  */
 
 import { useEffect, useState } from 'react';

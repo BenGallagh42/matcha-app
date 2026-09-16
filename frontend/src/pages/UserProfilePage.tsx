@@ -63,7 +63,7 @@ export default function UserProfilePage() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reportReason, setReportReason] = useState('');
-  /** Stand-in for the "I liked them" flag the API does not return. See below. */
+  /** Reflects a like made just now, since nothing is re-fetched after an action. */
   const [likeSentThisVisit, setLikeSentThisVisit] = useState(false);
   /** The profile payload carries no block flag, so it comes from the block list. */
   const [isBlocked, setIsBlocked] = useState(false);

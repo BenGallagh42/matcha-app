@@ -109,7 +109,8 @@ export default function MyProfilePage() {
       </div>
 
       <section className="flex flex-col gap-4">
-        <div className="flex gap-2 border-b border-line">
+        {/* aria-selected only means anything on a role="tab" inside a tablist. */}
+        <div role="tablist" aria-label="Your profile activity" className="flex gap-2 border-b border-line">
           <TabButton
             id="views"
             active={tab === 'views'}
@@ -217,6 +218,7 @@ function TabButton({
   return (
     <button
       type="button"
+      role="tab"
       id={`tab-${id}`}
       aria-selected={active}
       onClick={onClick}

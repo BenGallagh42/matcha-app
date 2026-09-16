@@ -91,8 +91,8 @@ export interface Picture {
  *
  * One deliberate difference from the backend's own `shared/types.ts`: it declares
  * `lastSeen` as `Date`, but JSON.stringify turns a Date into an ISO string, so
- * what actually arrives is a string. Typing it as Date would compile fine and then
- * crash on `.getTime()`. Tracked in docs/todo_backend.md.
+ * what actually arrives is a string. Typing it as Date would compile and then
+ * crash on `.getTime()`.
  */
 export interface Profile {
   userId: number;
@@ -361,9 +361,9 @@ export interface ChatMessageFrame {
 export type ClientFrame = ChatMessageFrame;
 
 /**
- * Frames the server sends. Note the inconsistent naming — `chat_message` and
- * `user_status` are snake_case but the notification frame is colon-style.
- * That is what the backend emits; see docs/todo_backend.md.
+ * Frames the server sends. The naming is inconsistent — `chat_message` and
+ * `user_status` are snake_case, the notification frame is colon-style — but that
+ * is what the gateway emits, so it is matched exactly.
  */
 export type ServerFrame =
   | { type: 'chat_message'; message: WireMessage }

@@ -62,6 +62,8 @@ export default function ProfileSetupPage() {
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The new address, once saved — a changed email needs confirming again. */
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
 
   // Seed the form from whatever is already saved, so returning to this page to
   // fix one thing does not mean retyping everything.
@@ -162,6 +164,16 @@ export default function ProfileSetupPage() {
       });
 
       await refreshUser();
+
+      // Changing the address makes the account unverified again. This session
+      // keeps working on the token it already holds, so navigating away silently
+      // would hide the fact that the next sign-in is refused until the new
+      // address is confirmed.
+      if (emailChanged) {
+        setEmailNotice(email.trim());
+        return;
+      }
+
       navigate('/browse', { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors) {

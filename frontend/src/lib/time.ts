@@ -17,9 +17,9 @@ const DAY_MS = 86_400_000;
  * timezone at all.
  *
  * Browsers read a bare timestamp like that as *local* time. The database stores
- * UTC, so on a machine at UTC+7 every conversation would be stamped seven hours
- * off. Normalising to UTC here keeps the two formats agreeing until the backend
- * sends one shape (raised in docs/todo_backend.md).
+ * UTC, so on a machine at UTC+7 a conversation would be stamped seven hours off.
+ * Both routes send ISO now, so this normalisation is a no-op — kept as a guard
+ * against the bare form coming back.
  */
 function parse(value: string | null): Date | null {
   if (!value) return null;
