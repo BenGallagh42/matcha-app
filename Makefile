@@ -150,10 +150,7 @@ status:
 	fi
 	@echo ""
 
-# Test
-test: re db-seed
-	cat package.json | docker exec -i matcha-backend sh -c "cat > /app/package.json"
-	docker exec -it matcha-backend npm install
+test:
 	docker exec -it matcha-backend npm test -- --run
 
 help:
@@ -179,7 +176,7 @@ help:
 	@echo "  make test         - Run backend tests"
 	@echo ""
 	@echo "$(YELLOW)📊 Monitoring & API$(RESET)"
-	@echo "  make status       - Check container health, DB metrics, & auto-generate curl commands"
+	@echo "  make status       - Matcha Status"
 	@echo ""
 
 # Extra
