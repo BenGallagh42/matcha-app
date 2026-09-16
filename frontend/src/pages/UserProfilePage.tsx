@@ -272,7 +272,7 @@ export default function UserProfilePage() {
           </dl>
 
           {profile.biography && (
-            <p className="max-w-prose text-base leading-relaxed whitespace-pre-line text-ink">
+            <p className="max-w-prose text-base leading-relaxed break-words whitespace-pre-line text-ink">
               {profile.biography}
             </p>
           )}

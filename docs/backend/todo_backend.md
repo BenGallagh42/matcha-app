@@ -80,3 +80,12 @@ AND EXISTS (SELECT 1 FROM pictures WHERE user_id = u.id AND is_profile_picture =
 
 Clicking Report twice creates two rows, and nothing tells the reporter it is already done. A unique
 index on `(reporter_id, reported_id)` would settle it.
+
+## 6. The biography has no server-side length limit
+
+`PUT /api/profiles/me` accepted a 100 000-character biography with a 200. The frontend caps it at
+500, but the cap has to exist on the server too — the column is `TEXT`, so nothing stops it.
+
+It was rendering that string that exposed a matching frontend bug (a single unbroken word blew the
+page width out to 932 000px, now fixed with `break-words`), so this is worth closing on both sides.
+A `VARCHAR(500)` or a length check in the validator is enough.

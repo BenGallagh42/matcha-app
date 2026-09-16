@@ -62,7 +62,7 @@ export default function MyProfilePage() {
 
         <div className="flex flex-col gap-5">
           <header>
-            <h1 className="font-display text-3xl font-medium text-ink">
+            <h1 className="font-display text-3xl font-medium break-words text-ink">
               {user.firstName} {user.lastName}
               {user.age !== null && <span className="text-stone">, {user.age}</span>}
             </h1>
@@ -83,7 +83,7 @@ export default function MyProfilePage() {
           </header>
 
           {user.biography && (
-            <p className="max-w-prose text-base leading-relaxed whitespace-pre-line text-ink">
+            <p className="max-w-prose text-base leading-relaxed break-words whitespace-pre-line text-ink">
               {user.biography}
             </p>
           )}
