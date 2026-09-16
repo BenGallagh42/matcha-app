@@ -1,14 +1,20 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import { writeFileSync, mkdtempSync, existsSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import http from 'http';
+import { WebSocket } from 'ws';
+import jwt from 'jsonwebtoken';
 import pool from '../../src/config/db';
+import { env } from '../../src/config/env';
 import { app } from '../../src/app';
 import authRoutes from '../../src/modules/auth/auth.routes';
 import { getUserConversations, getChatHistory, saveMessage, checkMutualMatch } from '../../src/modules/chat/chat.service';
+import * as chatService from '../../src/modules/chat/chat.service';
 import { getUserNotifications, markNotificationsAsRead, createNotification } from '../../src/modules/notifications/notifications.service';
+import { ChatGateway } from '../../src/modules/chat/chat.gateway';
 import * as chatGatewayModule from '../../src/modules/chat/chat.gateway';
 import { errorHandler } from '../../src/middleware/errorHandler.middleware';
 import { imageFileFilter } from '../../src/middleware/upload.middleware';
@@ -277,9 +283,7 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(cb).toHaveBeenCalled();
       const generatedFilename = cb.mock.calls[0][1];
 
-      // Verifies 32-character hex hash from crypto.randomBytes(16)
       expect(generatedFilename).toMatch(/^[a-f0-9]{32}\.png$/i);
-      // Ensures old Math.random() pattern (e.g. 1718293-8472918.png) is NOT used
       expect(generatedFilename).not.toMatch(/^\d+-\d+\.png$/);
     });
 
@@ -304,7 +308,6 @@ describe('System, Chat, Security & Integration Suite', () => {
         },
       } as Response;
 
-      // Test ENOENT / static file 404 handling directly in errorHandler
       const enoentError = new Error('ENOENT: no such file or directory');
       (enoentError as any).code = 'ENOENT';
 
@@ -321,7 +324,7 @@ describe('System, Chat, Security & Integration Suite', () => {
 
       const valid = await validateUploadedImage(fake, 'image/png');
       expect(valid).toBe(false);
-      expect(existsSync(fake)).toBe(false); // unlinked on failure
+      expect(existsSync(fake)).toBe(false);
     });
 
     it('accepts a file whose bytes match the declared image MIME', async () => {
@@ -333,7 +336,103 @@ describe('System, Chat, Security & Integration Suite', () => {
       expect(valid).toBe(true);
       expect(existsSync(real)).toBe(true);
 
-      unlinkSync(real); // cleanup
+      unlinkSync(real);
     });
+  });
+});
+
+describe('ChatGateway Multi-Tab Concurrency Suite', () => {
+  let server: http.Server;
+  let port: number;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    server = http.createServer();
+    new ChatGateway(server);
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, () => {
+        const addr = server.address() as any;
+        port = addr.port;
+        resolve();
+      });
+    });
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('handles multiple tabs for the same user, keeping status online until all tabs close', async () => {
+    const token = jwt.sign({ userId: 99, username: 'multitab_user' }, env.JWT_SECRET);
+
+    vi.spyOn(chatService, 'updateUserOnlineStatus').mockResolvedValue(undefined as any);
+
+    const wsUrl = `ws://localhost:${port}/ws?token=${token}`;
+
+    const ws1 = new WebSocket(wsUrl);
+    await new Promise((resolve) => ws1.on('open', resolve));
+
+    expect(chatService.updateUserOnlineStatus).toHaveBeenCalledWith(99, true);
+
+    const ws2 = new WebSocket(wsUrl);
+    await new Promise((resolve) => ws2.on('open', resolve));
+
+    vi.mocked(chatService.updateUserOnlineStatus).mockClear();
+
+    ws1.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(chatService.updateUserOnlineStatus).not.toHaveBeenCalledWith(99, false);
+
+    ws2.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(chatService.updateUserOnlineStatus).toHaveBeenCalledWith(99, false);
+
+    ws1.terminate();
+    ws2.terminate();
+  });
+
+  it('handles malformed JSON payload by replying with an error message', async () => {
+    const token = jwt.sign({ userId: 100, username: 'json_user' }, env.JWT_SECRET);
+    const wsUrl = `ws://localhost:${port}/ws?token=${token}`;
+
+    const ws = new WebSocket(wsUrl);
+    await new Promise((resolve) => ws.on('open', resolve));
+
+    const messagePromise = new Promise((resolve) => {
+      ws.on('message', (data) => resolve(JSON.parse(data.toString())));
+    });
+
+    ws.send('not-valid-json');
+    const response: any = await messagePromise;
+
+    expect(response.type).toBe('error');
+    expect(response.message).toBe('Invalid payload');
+
+    ws.terminate();
+  });
+
+  it('rejects chat messages sent to non-mutual matches over WebSocket', async () => {
+    const token = jwt.sign({ userId: 101, username: 'sender_user' }, env.JWT_SECRET);
+    const wsUrl = `ws://localhost:${port}/ws?token=${token}`;
+
+    vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+    const ws = new WebSocket(wsUrl);
+    await new Promise((resolve) => ws.on('open', resolve));
+
+    const messagePromise = new Promise((resolve) => {
+      ws.on('message', (data) => resolve(JSON.parse(data.toString())));
+    });
+
+    ws.send(JSON.stringify({ type: 'chat_message', recipientId: 200, content: 'Hello!' }));
+    const response: any = await messagePromise;
+
+    expect(response.type).toBe('error');
+    expect(response.message).toBe('You can only message mutual matches');
+
+    ws.terminate();
   });
 });

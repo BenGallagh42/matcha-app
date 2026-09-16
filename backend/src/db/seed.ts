@@ -59,7 +59,7 @@ async function seed() {
           latitude,
           longitude,
           'Bangkok, Thailand',
-          faker.datatype.boolean()
+          false
         ]
       );
 

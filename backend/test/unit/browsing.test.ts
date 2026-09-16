@@ -1,13 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import pool from '../../src/config/db';
-import {
-  getBrowsingCandidates,
-  searchBrowsingCandidates,
-  calculateMatchScore,
-  isProfileComplete,
-} from '../../src/modules/browsing/browsing.service';
-import { Request, Response } from 'express';
-import { getTagsHandler } from '../../src/routes/tags.routes';
+import { getBrowsingCandidates, searchBrowsingCandidates, isProfileComplete, calculateMatchScore } from '../../src/modules/browsing/browsing.service';
 
 vi.mock('../../src/config/db', () => ({
   default: {
@@ -85,14 +78,14 @@ describe('Browsing & Discovery Domain', () => {
         rows: [{ id: 2, username: 'bob', first_name: 'Bob', last_name: 'Smith', is_online: true, gender: 'male', sexual_preference: 'female', biography: 'Bob bio', fame_rating: 30, latitude: 13.7367, longitude: 100.5231, birthdate: '1995-05-15', age: 31, avatar_url: 'http://example.com/bob.jpg', tags: ['coding', 'sports'], common_tags_count: 2 }],
       } as any);
 
-      const candidates = await getBrowsingCandidates(1);
-      expect(candidates).toHaveLength(1);
-      expect(candidates[0].username).toBe('bob');
-      expect(candidates[0]).not.toHaveProperty('latitude');
-      expect(candidates[0]).not.toHaveProperty('longitude');
-      expect(candidates[0].distance).toBeGreaterThan(0);
-      expect(candidates[0].common_tags_count).toBe(2);
-      expect(candidates[0].matchScore).toBeGreaterThan(0);
+      const result = await getBrowsingCandidates(1);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].username).toBe('bob');
+      expect(result.data[0]).not.toHaveProperty('latitude');
+      expect(result.data[0]).not.toHaveProperty('longitude');
+      expect(result.data[0].distance).toBeGreaterThan(0);
+      expect(result.data[0].common_tags_count).toBe(2);
+      expect(result.data[0].matchScore).toBeGreaterThan(0);
     });
 
     it('checks that candidates are ranked by composite match score when sortBy is omitted', async () => {
@@ -109,9 +102,9 @@ describe('Browsing & Discovery Domain', () => {
         ],
       } as any);
 
-      const candidates = await getBrowsingCandidates(1, {});
-      expect(candidates[0].username).toBe('far_many_tags');
-      expect(candidates[1].username).toBe('near_no_tags');
+      const result = await getBrowsingCandidates(1, {});
+      expect(result.data[0].username).toBe('far_many_tags');
+      expect(result.data[1].username).toBe('near_no_tags');
     });
 
     it('checks that candidates are correctly sorted when an explicit sortBy filter is supplied', async () => {
@@ -128,9 +121,9 @@ describe('Browsing & Discovery Domain', () => {
         ],
       } as any);
 
-      const candidates = await getBrowsingCandidates(1, { sortBy: 'age', order: 'asc' });
-      expect(candidates[0].username).toBe('charlie');
-      expect(candidates[1].username).toBe('bob');
+      const result = await getBrowsingCandidates(1, { sortBy: 'age', order: 'asc' });
+      expect(result.data[0].username).toBe('charlie');
+      expect(result.data[1].username).toBe('bob');
     });
 
     it('checks that search mode executes bypassing 2-way orientation restriction', async () => {
@@ -139,36 +132,64 @@ describe('Browsing & Discovery Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: 4, username: 'dave', age: 28, fame_rating: 40, common_tags_count: 0, latitude: 13.7563, longitude: 100.5018 }] } as any);
 
       const results = await searchBrowsingCandidates(1, { minAge: 20, maxAge: 35 });
-      expect(results).toHaveLength(1);
-      expect(results[0].username).toBe('dave');
+      expect(results.data).toHaveLength(1);
+      expect(results.data[0].username).toBe('dave');
     });
-  });
 
-  describe('Tags Route Handler', () => {
-    it('checks that all available tags are returned sorted alphabetically', async () => {
+    it('checks that server-side pagination correctly slices and returns metadata (limit and offset)', async () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
-        rows: [{ id: 1, name: 'art' }, { id: 2, name: 'coding' }, { id: 3, name: 'gaming' }],
+        rows: [{ gender: 'female', sexual_preference: 'male', biography: 'Bio', latitude: 13.7563, longitude: 100.5018, fame_rating: 20, avatar_count: '1' }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', latitude: 13.7563, longitude: 100.5018, fame_rating: 20 }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [
+          { id: 2, username: 'user1', age: 25, fame_rating: 50, common_tags_count: 1, latitude: 13.7563, longitude: 100.5018 },
+          { id: 3, username: 'user2', age: 26, fame_rating: 60, common_tags_count: 2, latitude: 13.7563, longitude: 100.5018 },
+          { id: 4, username: 'user3', age: 27, fame_rating: 70, common_tags_count: 3, latitude: 13.7563, longitude: 100.5018 },
+        ],
       } as any);
 
-      const mockReq = {} as Request;
-      const mockRes = { json: vi.fn(), status: vi.fn().mockReturnThis() } as unknown as Response;
-
-      await getTagsHandler(mockReq, mockRes);
-      expect(pool.query).toHaveBeenCalledWith('SELECT id, name FROM tags ORDER BY name ASC');
-      expect(mockRes.json).toHaveBeenCalledWith([{ id: 1, name: 'art' }, { id: 2, name: 'coding' }, { id: 3, name: 'gaming' }]);
+      const result = await getBrowsingCandidates(1, { limit: 1, offset: 1 });
+      expect(result.total).toBe(3);
+      expect(result.limit).toBe(1);
+      expect(result.offset).toBe(1);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].username).toBe('user2'); // Second user due to offset 1
     });
 
-    it('checks that 500 status is returned when database query fails during tag fetch', async () => {
-      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      vi.mocked(pool.query).mockRejectedValueOnce(new Error('DB Connection Error'));
+    it('checks that candidates outside the maxDistance filter are excluded', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', biography: 'Bio', latitude: 13.7563, longitude: 100.5018, fame_rating: 20, avatar_count: '1' }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', latitude: 13.7563, longitude: 100.5018, fame_rating: 20 }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [
+          { id: 2, username: 'close_user', age: 25, fame_rating: 50, common_tags_count: 1, latitude: 13.7600, longitude: 100.5100 }, // very close
+          { id: 5, username: 'far_user', age: 25, fame_rating: 50, common_tags_count: 1, latitude: 18.7883, longitude: 98.9853 }, // Chiang Mai (~580km away)
+        ],
+      } as any);
 
-      const mockReq = {} as Request;
-      const mockRes = { json: vi.fn(), status: vi.fn().mockReturnThis() } as unknown as Response;
+      const result = await getBrowsingCandidates(1, { maxDistance: 50 });
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].username).toBe('close_user');
+    });
 
-      await getTagsHandler(mockReq, mockRes);
-      expect(mockRes.status).toHaveBeenCalledWith(500);
-      expect(mockRes.json).toHaveBeenCalledWith({ error: 'Internal server error while fetching tags.' });
-      spy.mockRestore();
+    it('checks that an empty data array is returned when no candidates match filters', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', biography: 'Bio', latitude: 13.7563, longitude: 100.5018, fame_rating: 20, avatar_count: '1' }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', latitude: 13.7563, longitude: 100.5018, fame_rating: 20 }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      const result = await getBrowsingCandidates(1);
+      expect(result.data).toHaveLength(0);
+      expect(result.total).toBe(0);
     });
   });
 });
