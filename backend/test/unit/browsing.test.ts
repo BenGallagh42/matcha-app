@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import pool from '../../src/config/db';
-import { getBrowsingCandidates, searchBrowsingCandidates, isProfileComplete, calculateMatchScore } from '../../src/modules/browsing/browsing.service';
+import { getBrowsingCandidates, searchBrowsingCandidates, queryIsProfileComplete, calculateMatchScore } from '../../src/modules/browsing/browsing.service';
 
 vi.mock('../../src/config/db', () => ({
   default: {
@@ -24,7 +24,7 @@ describe('Browsing & Discovery Domain', () => {
   describe('Profile Completeness Gate', () => {
     it('checks that false is returned if user profile does not exist', async () => {
       vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -32,7 +32,7 @@ describe('Browsing & Discovery Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: null, sexual_preference: 'bisexual', biography: 'Hello world', latitude: 13.75, longitude: 100.5, avatar_count: '1' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -40,7 +40,7 @@ describe('Browsing & Discovery Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: 'male', sexual_preference: 'bisexual', biography: 'Hello world', latitude: null, longitude: null, avatar_count: '1' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -48,7 +48,7 @@ describe('Browsing & Discovery Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: 'male', sexual_preference: 'bisexual', biography: 'Hello world', latitude: 13.75, longitude: 100.5, avatar_count: '0' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -56,7 +56,7 @@ describe('Browsing & Discovery Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: 'male', sexual_preference: 'bisexual', biography: 'Coding student', latitude: 13.7563, longitude: 100.5018, avatar_count: '1' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(true);
     });
   });
@@ -190,6 +190,45 @@ describe('Browsing & Discovery Domain', () => {
       const result = await getBrowsingCandidates(1);
       expect(result.data).toHaveLength(0);
       expect(result.total).toBe(0);
+    });
+
+    it('checks that candidates are sorted correctly by fame rating', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', biography: 'Bio', latitude: 13.7563, longitude: 100.5018, fame_rating: 20, avatar_count: '1' }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', latitude: 13.7563, longitude: 100.5018, fame_rating: 20 }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [
+          { id: 2, username: 'low_fame', age: 25, fame_rating: 10, common_tags_count: 1, latitude: 13.7563, longitude: 100.5018 },
+          { id: 3, username: 'high_fame', age: 25, fame_rating: 99, common_tags_count: 1, latitude: 13.7563, longitude: 100.5018 },
+        ],
+      } as any);
+
+      const result = await getBrowsingCandidates(1, { sortBy: 'fame', order: 'desc' });
+      expect(result.data[0].username).toBe('high_fame');
+      expect(result.data[1].username).toBe('low_fame');
+    });
+
+    it('checks that sorting by age handles missing/null ages gracefully via fallback', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', biography: 'Bio', latitude: 13.7563, longitude: 100.5018, fame_rating: 20, avatar_count: '1' }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ gender: 'female', sexual_preference: 'male', latitude: 13.7563, longitude: 100.5018, fame_rating: 20 }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [
+          { id: 2, username: 'has_age', age: 30, fame_rating: 50, common_tags_count: 1, latitude: 13.7563, longitude: 100.5018 },
+          { id: 3, username: 'null_age', age: null, fame_rating: 50, common_tags_count: 1, latitude: 13.7563, longitude: 100.5018 },
+        ],
+      } as any);
+
+      const result = await getBrowsingCandidates(1, { sortBy: 'age', order: 'asc' });
+      expect(result.data).toHaveLength(2);
+      expect(result.data[0].username).toBe('null_age');
+      expect(result.data[1].username).toBe('has_age');
     });
   });
 });
