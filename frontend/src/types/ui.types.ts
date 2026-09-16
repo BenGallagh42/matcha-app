@@ -203,8 +203,6 @@ export interface WireBrowsingCandidate {
   biography: string;
   /** NUMERIC column, arrives as a string like "45.00". */
   fame_rating: string | number;
-  latitude: string | number;
-  longitude: string | number;
   birthdate: string | null;
   /** Cast to ::int server-side. Null when the user has no birthdate set. */
   age: number | null;
@@ -227,8 +225,6 @@ export interface BrowsingCandidate {
   sexualPreference: SexualPreference | null;
   biography: string;
   fameRating: number;
-  latitude: number;
-  longitude: number;
   birthdate: string | null;
   /** Null when the user has no birthdate set — display a fallback, don't assume a number. */
   age: number | null;
@@ -255,6 +251,24 @@ export interface BrowsingFilters {
   tags?: string[];
   sortBy?: CandidateSortBy;
   order?: SortOrder;
+  /** Backend defaults to 20 per page from offset 0. */
+  limit?: number;
+  offset?: number;
+}
+
+/** Both browsing endpoints answer with this envelope rather than a bare array. */
+export interface WirePage<T> {
+  data: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 /* ------------------------------------------------------------------ *

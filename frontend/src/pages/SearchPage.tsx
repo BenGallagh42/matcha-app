@@ -88,8 +88,11 @@ export default function SearchPage() {
   const { onlineUserIds } = useSocket();
 
   const [results, setResults] = useState<BrowsingCandidate[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
 
   const filters = filtersFromParams(searchParams);
   const filtersKey = searchParams.toString();
@@ -109,8 +112,9 @@ export default function SearchPage() {
 
     browsingApi
       .searchCandidates(current, controller.signal)
-      .then((rows) => {
-        setResults(rows);
+      .then((page) => {
+        setResults(page.items);
+        setTotal(page.total);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -127,6 +131,34 @@ export default function SearchPage() {
 
     return () => controller.abort();
   }, [filtersKey]);
+
+  // Offset stays out of the URL: it describes how far you have scrolled, not what
+  // you searched for, and the URL is meant to be shareable.
+  const loadMore = useCallback(() => {
+    if (!results) return;
+    setLoadingMore(true);
+    setMoreError(null);
+
+    browsingApi
+      .searchCandidates({
+        ...filtersFromParams(new URLSearchParams(filtersKey)),
+        offset: results.length,
+      })
+      .then((page) => {
+        setResults((current) => {
+          const seen = new Set((current ?? []).map((item) => item.id));
+          return [...(current ?? []), ...page.items.filter((item) => !seen.has(item.id))];
+        });
+        setTotal(page.total);
+        setLoadingMore(false);
+      })
+      .catch((err: unknown) => {
+        setMoreError(
+          err instanceof Error ? err.message : 'Loading the next page failed for an unknown reason.'
+        );
+        setLoadingMore(false);
+      });
+  }, [results, filtersKey]);
 
   const applyFilters = useCallback(
     (next: BrowsingFilters) => {
@@ -152,7 +184,7 @@ export default function SearchPage() {
         onApply={applyFilters}
         availableTags={tagChoices(myTags)}
         showTagFilter
-        resultCount={loading || !searched ? null : (results?.length ?? null)}
+        resultCount={loading || !searched || results === null ? null : total}
       />
 
       {!searched && (
@@ -207,6 +239,24 @@ export default function SearchPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {searched && !loading && !error && results && results.length < total && (
+        <div className="flex flex-col items-center gap-3">
+          {moreError && (
+            <p role="alert" className="text-sm text-rose">
+              {moreError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="min-h-11 rounded-lg border border-matcha px-5 text-sm font-medium text-matcha-deep transition-[transform,background-color] duration-150 hover:bg-matcha-soft active:scale-[0.97] disabled:opacity-60"
+          >
+            {loadingMore ? 'Loading…' : `Show more (${results.length} of ${total})`}
+          </button>
+        </div>
       )}
     </div>
   );

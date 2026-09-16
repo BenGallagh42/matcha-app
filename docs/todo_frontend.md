@@ -53,6 +53,9 @@ changes the password and invalidates the old one.
 
 ## 3. Browsing and search — done
 
+- [x] Pagination. Both endpoints now answer `{data, total, limit, offset}` at 20 per page; the API
+      layer unwraps it and both pages load more on demand, de-duplicating by id because a like or a
+      block between two requests can shift the window. The count shown is the total, not the page.
 - [x] `/browse` with filters and sorting, all state in the URL so refresh, back and sharing work.
 - [x] `/search` — the IV.4 criteria, starting empty until a criterion is set.
 - [x] A 400 for an incomplete profile routes to setup instead of surfacing as an error.

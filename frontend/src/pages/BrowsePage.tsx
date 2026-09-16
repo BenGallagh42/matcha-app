@@ -70,8 +70,11 @@ export default function BrowsePage() {
   const navigate = useNavigate();
 
   const [candidates, setCandidates] = useState<BrowsingCandidate[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
 
   // Derived from the URL, so this is the single source of truth for both the
   // request and the controls.
@@ -82,11 +85,13 @@ export default function BrowsePage() {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
+    setMoreError(null);
 
     browsingApi
       .getCandidates(filtersFromParams(new URLSearchParams(filtersKey)), controller.signal)
-      .then((rows) => {
-        setCandidates(rows);
+      .then((page) => {
+        setCandidates(page.items);
+        setTotal(page.total);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -107,6 +112,36 @@ export default function BrowsePage() {
 
     return () => controller.abort();
   }, [filtersKey, navigate]);
+
+  // The server pages at 20. Offset is deliberately not in the URL: it describes
+  // how far you have scrolled, not what you are searching for.
+  const loadMore = useCallback(() => {
+    if (!candidates) return;
+    setLoadingMore(true);
+    setMoreError(null);
+
+    browsingApi
+      .getCandidates({
+        ...filtersFromParams(new URLSearchParams(filtersKey)),
+        offset: candidates.length,
+      })
+      .then((page) => {
+        // Filter by id: a like or a block between the two requests can shift the
+        // window and hand back someone already on screen.
+        setCandidates((current) => {
+          const seen = new Set((current ?? []).map((item) => item.id));
+          return [...(current ?? []), ...page.items.filter((item) => !seen.has(item.id))];
+        });
+        setTotal(page.total);
+        setLoadingMore(false);
+      })
+      .catch((err: unknown) => {
+        setMoreError(
+          err instanceof Error ? err.message : 'Loading the next page failed for an unknown reason.'
+        );
+        setLoadingMore(false);
+      });
+  }, [candidates, filtersKey]);
 
   const applyFilters = useCallback(
     (next: BrowsingFilters) => {
@@ -132,7 +167,7 @@ export default function BrowsePage() {
         filters={filters}
         onApply={applyFilters}
         availableTags={myTags}
-        resultCount={loading ? null : (candidates?.length ?? null)}
+        resultCount={loading ? null : candidates === null ? null : total}
       />
 
       {loading && (
@@ -195,6 +230,24 @@ export default function BrowsePage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {!loading && !error && candidates && candidates.length < total && (
+        <div className="flex flex-col items-center gap-3">
+          {moreError && (
+            <p role="alert" className="text-sm text-rose">
+              {moreError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="min-h-11 rounded-lg border border-matcha px-5 text-sm font-medium text-matcha-deep transition-[transform,background-color] duration-150 hover:bg-matcha-soft active:scale-[0.97] disabled:opacity-60"
+          >
+            {loadingMore ? 'Loading…' : `Show more (${candidates.length} of ${total})`}
+          </button>
+        </div>
       )}
     </div>
   );

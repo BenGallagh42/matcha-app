@@ -11,8 +11,10 @@ import type {
   BrowsingCandidate,
   BrowsingFilters,
   Gender,
+  Page,
   SexualPreference,
   WireBrowsingCandidate,
+  WirePage,
 } from '@/types/ui.types';
 
 /** NUMERIC columns arrive as strings like "45.00" from /browsing, as numbers elsewhere. */
@@ -40,8 +42,6 @@ function toCandidate(row: WireBrowsingCandidate): BrowsingCandidate {
     sexualPreference: toSexualPreference(row.sexual_preference),
     biography: row.biography,
     fameRating: toNumber(row.fame_rating),
-    latitude: toNumber(row.latitude),
-    longitude: toNumber(row.longitude),
     birthdate: row.birthdate,
     age: row.age,
     avatarUrl: row.avatar_url,
@@ -62,6 +62,18 @@ function toQuery(filters: BrowsingFilters): Record<string, QueryValue> {
     tags: filters.tags,
     sortBy: filters.sortBy,
     order: filters.order,
+    limit: filters.limit,
+    offset: filters.offset,
+  };
+}
+
+/** Both endpoints answer with {data, total, limit, offset}. */
+function toPage(wire: WirePage<WireBrowsingCandidate>): Page<BrowsingCandidate> {
+  return {
+    items: (wire.data ?? []).map(toCandidate),
+    total: wire.total ?? 0,
+    limit: wire.limit ?? 0,
+    offset: wire.offset ?? 0,
   };
 }
 
@@ -77,10 +89,10 @@ function toQuery(filters: BrowsingFilters): Record<string, QueryValue> {
 export function getCandidates(
   filters: BrowsingFilters = {},
   signal?: AbortSignal
-): Promise<BrowsingCandidate[]> {
+): Promise<Page<BrowsingCandidate>> {
   return api
-    .get<WireBrowsingCandidate[]>('/api/browsing/candidates', toQuery(filters), signal)
-    .then((rows) => rows.map(toCandidate));
+    .get<WirePage<WireBrowsingCandidate>>('/api/browsing/candidates', toQuery(filters), signal)
+    .then(toPage);
 }
 
 /**
@@ -92,8 +104,8 @@ export function getCandidates(
 export function searchCandidates(
   filters: BrowsingFilters = {},
   signal?: AbortSignal
-): Promise<BrowsingCandidate[]> {
+): Promise<Page<BrowsingCandidate>> {
   return api
-    .get<WireBrowsingCandidate[]>('/api/browsing/search', toQuery(filters), signal)
-    .then((rows) => rows.map(toCandidate));
+    .get<WirePage<WireBrowsingCandidate>>('/api/browsing/search', toQuery(filters), signal)
+    .then(toPage);
 }

@@ -43,7 +43,10 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Removing the only photo hides the profile everywhere, so it asks first. */
+  const [confirmingLast, setConfirmingLast] = useState(false);
 
+  const isLastPhoto = pictures.length === 1;
   const remaining = MAX_PICTURES - pictures.length;
   const hasAvatar = pictures.some((picture) => picture.isProfilePicture);
 
@@ -124,6 +127,35 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
         you cannot like anyone until you have one.
       </p>
 
+      {confirmingLast && (
+        <div role="alert" className="rounded-lg border border-rose/30 bg-rose-soft p-3">
+          <p className="text-sm font-medium text-rose">Remove your only photo?</p>
+          <p className="mt-1 text-sm text-rose/90">
+            Without a profile picture you cannot like anyone and cannot browse suggestions, until you
+            add one back. Adding a replacement first avoids the gap.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmingLast(false)}
+              className="min-h-9 rounded-md border border-line bg-surface px-3 text-sm text-ink transition-transform duration-150 active:scale-[0.97]"
+            >
+              Keep it
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmingLast(false);
+                void remove(pictures[0].id);
+              }}
+              className="min-h-9 rounded-md bg-rose px-3 text-sm font-medium text-white transition-transform duration-150 active:scale-[0.97]"
+            >
+              Remove anyway
+            </button>
+          </div>
+        </div>
+      )}
+
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {pictures.map((picture) => (
           <li key={picture.id} className="relative">
@@ -160,7 +192,9 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
               )}
               <button
                 type="button"
-                onClick={() => void remove(picture.id)}
+                onClick={() =>
+                  isLastPhoto && !confirmingLast ? setConfirmingLast(true) : void remove(picture.id)
+                }
                 disabled={busy}
                 aria-label="Delete this photo"
                 className="flex min-h-9 flex-1 items-center justify-center rounded-md border border-line text-stone transition-[transform,color] duration-150 hover:text-rose active:scale-[0.97] disabled:opacity-50"

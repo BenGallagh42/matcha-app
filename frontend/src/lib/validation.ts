@@ -71,3 +71,8 @@ export function validatePassword(value: string): string | null {
   // one the user sees for that case.
   return null;
 }
+
+/** Ids come from the address bar; anything outside int4 makes the server answer 500. */
+export function isValidUserId(value: number | null): value is number {
+  return value !== null && Number.isInteger(value) && value >= 1 && value <= 2147483647;
+}

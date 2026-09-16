@@ -14,6 +14,7 @@ import { useParams } from 'react-router-dom';
 import { ChatCircleIcon } from '@phosphor-icons/react';
 import * as chatApi from '@/api/chat.api';
 import { ApiError } from '@/api/client';
+import { isValidUserId } from '@/lib/validation';
 import { useAuth } from '@/context/AuthContext';
 import { useSocket, useSocketFrame } from '@/context/SocketContext';
 import { useNotifications } from '@/context/NotificationsContext';
@@ -54,7 +55,7 @@ export default function ChatPage() {
   // Opening a thread marks it read server-side, so the unread badges in the list
   // are stale the moment history loads. Refetching keeps them honest.
   useEffect(() => {
-    if (activeId === null || !Number.isFinite(activeId)) {
+    if (!isValidUserId(activeId)) {
       setMessages(null);
       setThreadError(null);
       return;

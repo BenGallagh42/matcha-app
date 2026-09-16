@@ -20,6 +20,7 @@ import {
 import * as profilesApi from '@/api/profiles.api';
 import * as interactionsApi from '@/api/interactions.api';
 import { ApiError } from '@/api/client';
+import { isValidUserId } from '@/lib/validation';
 import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { PhotoGallery } from '@/components/PhotoGallery';
@@ -64,6 +65,8 @@ export default function UserProfilePage() {
   const [reportReason, setReportReason] = useState('');
   /** Stand-in for the "I liked them" flag the API does not return. See below. */
   const [likeSentThisVisit, setLikeSentThisVisit] = useState(false);
+  /** The profile payload carries no block flag, so it comes from the block list. */
+  const [isBlocked, setIsBlocked] = useState(false);
 
   // Fetching this page logs a profile visit. React StrictMode runs effects twice
   // in development, which would record two visits and inflate their fame rating,
@@ -74,12 +77,22 @@ export default function UserProfilePage() {
     async (signal?: AbortSignal) => {
       const fresh = await profilesApi.getProfileById(targetId, signal);
       setProfile(fresh);
+
+      // Without this the page offers "Block" to someone already blocked, and a
+      // Like the server will refuse. A failure here only costs the distinction,
+      // so it must not take the profile down with it.
+      try {
+        const blocked = await interactionsApi.getBlockedUsers(signal);
+        setIsBlocked(blocked.some((entry) => entry.userId === targetId));
+      } catch {
+        setIsBlocked(false);
+      }
     },
     [targetId]
   );
 
   useEffect(() => {
-    if (!Number.isFinite(targetId)) {
+    if (!isValidUserId(targetId)) {
       setLoadError('That profile address is not valid.');
       setLoading(false);
       return;
@@ -308,8 +321,15 @@ export default function UserProfilePage() {
               </p>
             )}
 
+            {isBlocked && (
+              <p className="rounded-lg bg-paper px-3 py-2 text-sm text-stone">
+                You blocked {profile.firstName}. They stay out of your suggestions and searches, and
+                neither of you can message the other until you unblock them.
+              </p>
+            )}
+
             <div className="flex flex-wrap gap-2">
-              {connected ? (
+              {isBlocked ? null : connected ? (
                 <>
                   <Link
                     to={`/chat/${profile.userId}`}
@@ -374,12 +394,22 @@ export default function UserProfilePage() {
               {/* Destructive actions sit apart from the primary one. */}
               <button
                 type="button"
-                onClick={() => setDialog('block')}
+                onClick={() =>
+                  isBlocked
+                    ? void run(
+                        async () => {
+                          await interactionsApi.unblockUser(profile.userId);
+                          setIsBlocked(false);
+                        },
+                        `${profile.firstName} is unblocked. They can appear in your suggestions again.`
+                      )
+                    : setDialog('block')
+                }
                 disabled={busy}
                 className="ml-auto flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm text-stone transition-[transform,color] duration-150 hover:text-ink active:scale-[0.97] disabled:opacity-60"
               >
                 <ProhibitIcon size={17} aria-hidden="true" />
-                Block
+                {isBlocked ? 'Unblock' : 'Block'}
               </button>
               <button
                 type="button"
