@@ -115,6 +115,7 @@ describe('Profiles & Distance Domain', () => {
     });
 
     it('checks that email and exact GPS coordinates are redacted for third-party profile views (S1/S2)', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any); // block check query (Item 3)
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ id: 2, username: 'bob', email: 'bob@example.com', first_name: 'Bob', last_name: 'Smith', fame_rating: '4.5', latitude: '13.7367', longitude: '100.5231', location_name: 'Bangkok', is_custom_location: false, is_online: true, last_seen: null }],
       } as any);
