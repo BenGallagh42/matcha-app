@@ -6,9 +6,9 @@ const connectionString = env.DATABASE_URL.replace(/@localhost:/, '@db:').replace
 
 const pool = new Pool({
   connectionString,
-  database: env.DB_NAME,     // Forces node-postgres to use 'matcha_db' explicitly
-  user: env.DB_USER,         // Forces '42Monkey' as the user, not the DB
-  password: env.DB_PASSWORD, // Explicit password
+  database: env.DB_NAME,
+  user: env.DB_USER,
+  password: env.DB_PASSWORD,
 });
 
 export default pool;
