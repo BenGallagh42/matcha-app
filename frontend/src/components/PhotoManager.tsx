@@ -138,7 +138,7 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
             <button
               type="button"
               onClick={() => setConfirmingLast(false)}
-              className="min-h-9 rounded-md border border-line bg-surface px-3 text-sm text-ink transition-transform duration-150 active:scale-[0.97]"
+              className="min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink transition-transform duration-150 active:scale-[0.97]"
             >
               Keep it
             </button>
@@ -148,7 +148,7 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
                 setConfirmingLast(false);
                 void remove(pictures[0].id);
               }}
-              className="min-h-9 rounded-md bg-rose px-3 text-sm font-medium text-white transition-transform duration-150 active:scale-[0.97]"
+              className="min-h-11 rounded-md bg-rose px-3 text-sm font-medium text-white transition-transform duration-150 active:scale-[0.97]"
             >
               Remove anyway
             </button>
@@ -185,7 +185,7 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
                   onClick={() => void makeAvatar(picture.id)}
                   disabled={busy}
                   aria-label="Use as profile picture"
-                  className="flex min-h-9 flex-1 items-center justify-center rounded-md border border-line text-stone transition-[transform,color] duration-150 hover:text-matcha-deep active:scale-[0.97] disabled:opacity-50"
+                  className="flex min-h-11 flex-1 items-center justify-center rounded-md border border-line text-stone transition-[transform,color] duration-150 hover:text-matcha-deep active:scale-[0.97] disabled:opacity-50"
                 >
                   <StarIcon size={15} aria-hidden="true" />
                 </button>
@@ -197,7 +197,7 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
                 }
                 disabled={busy}
                 aria-label="Delete this photo"
-                className="flex min-h-9 flex-1 items-center justify-center rounded-md border border-line text-stone transition-[transform,color] duration-150 hover:text-rose active:scale-[0.97] disabled:opacity-50"
+                className="flex min-h-11 flex-1 items-center justify-center rounded-md border border-line text-stone transition-[transform,color] duration-150 hover:text-rose active:scale-[0.97] disabled:opacity-50"
               >
                 <TrashIcon size={15} aria-hidden="true" />
               </button>

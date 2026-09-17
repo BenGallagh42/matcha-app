@@ -113,7 +113,7 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
                   type="button"
                   onClick={() => removeTag(tag)}
                   aria-label={`Remove ${tag}`}
-                  className="flex size-6 items-center justify-center rounded-full transition-colors duration-150 hover:bg-matcha/20"
+                  className="-my-2 flex size-11 items-center justify-center rounded-full transition-colors duration-150 hover:bg-matcha/20"
                 >
                   <XIcon size={13} weight="bold" aria-hidden="true" />
                 </button>
@@ -150,7 +150,7 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
                 <button
                   type="button"
                   onClick={() => addTag(tag)}
-                  className="flex min-h-8 items-center gap-1 rounded-full border border-line px-3 text-sm text-stone transition-[transform,color,border-color] duration-150 hover:border-matcha hover:text-matcha-deep active:scale-[0.97]"
+                  className="flex min-h-11 items-center gap-1 rounded-full border border-line px-3 text-sm text-stone transition-[transform,color,border-color] duration-150 hover:border-matcha hover:text-matcha-deep active:scale-[0.97]"
                 >
                   <PlusIcon size={12} weight="bold" aria-hidden="true" />
                   {tag}

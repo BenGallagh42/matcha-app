@@ -44,7 +44,7 @@ function Wordmark() {
   return (
     <Link
       to="/browse"
-      className="font-display text-2xl leading-none font-semibold text-matcha-deep"
+      className="flex min-h-11 items-center font-display text-2xl leading-none font-semibold text-matcha-deep"
     >
       Matcha
     </Link>
@@ -214,7 +214,7 @@ function Footer() {
                 <li key={to}>
                   <Link
                     to={to}
-                    className="text-sm text-stone underline-offset-4 transition-colors duration-150 hover:text-ink hover:underline"
+                    className="flex min-h-11 items-center text-sm text-stone underline-offset-4 transition-colors duration-150 hover:text-ink hover:underline sm:justify-end"
                   >
                     {label}
                   </Link>
