@@ -35,10 +35,9 @@ export const env = {
   SMTP_SECURE: process.env.SMTP_SECURE?.trim() === 'true',
   SMTP_USER: required('SMTP_USER'),
   SMTP_PASS: required('SMTP_PASS'),
-  // SMTP_FROM: required('SMTP_FROM'),
+  SMTP_FROM: process.env.SMTP_FROM?.trim() || required('SMTP_USER'),
 
   // Application URLs
   BACKEND_URL: required('BACKEND_URL'),
   FRONTEND_URL: required('FRONTEND_URL'),
-  // CLIENT_URL: required('CLIENT_URL'),
 };
