@@ -1,91 +1,65 @@
 # Backend TODO — owner: Tony
 
-## 1. Changing an email takes effect before it is confirmed
+## 1. BLOCKER — every email link is broken
 
-[profiles.service.ts:203](../../backend/src/modules/profiles/profiles.service.ts) swaps the address and
-drops the account back to unverified in the same statement:
+`env.ts` comments out two variables that `mailer.ts` still reads:
 
-```sql
-email = COALESCE($3, email),
-is_verified = CASE WHEN $4 = TRUE THEN FALSE ELSE is_verified END,
-verification_token = CASE WHEN $4 = TRUE THEN $5 ELSE verification_token END
+```ts
+// env.ts
+// SMTP_FROM: required('SMTP_FROM'),      line 38
+// CLIENT_URL: required('CLIENT_URL'),    line 43
 ```
 
-The old address is gone at that instant, so:
-
-- **A typo locks the account out permanently.** The confirmation link goes to an address that does
-  not exist, the old one is no longer stored, and no sign-in will ever succeed again.
-- **A hijacked session becomes an account takeover.** Whoever holds the token changes the email and
-  the owner can never sign back in.
-- The current session keeps working on the token it already holds, so nothing signals any of this
-  until the next sign-in.
-
-**The confirmation has to come first.** Add a `pending_email` column, write the new address there
-with its token and leave `email` and `is_verified` untouched, send the link to the *new* address,
-and only on `verify-email` move `pending_email` into `email` and clear it. One column, one branch.
-
-## 2. The verification link never expires
-
-`verification_token` is `crypto.randomBytes(32)` and is single-use — `verifyEmailToken` clears it on
-success. But nothing ever expires it: there is no `verification_token_expires_at` column and no time
-check, so a link found in an old mailbox still works months later. The error message even says
-*"Invalid or expired verification token"*, which is not true today.
-
-The pattern already exists twelve lines below, for password resets:
-
-```sql
--- creating
-UPDATE users SET reset_token = $1, reset_token_expires_at = $2 WHERE id = $3
--- redeeming
-SELECT id FROM users WHERE reset_token = $1 AND reset_token_expires_at > NOW()
+```ts
+// mailer.ts — in both sendVerificationEmail and sendPasswordResetEmail
+const verificationUrl = `${env.CLIENT_URL}/verify-email?token=${token}`;
+from: `"Matcha Dating" <${env.SMTP_FROM}>`,
 ```
 
-Same treatment for the verification token — an hour or a day — and the message becomes accurate.
-This matters more once item 1 lands, since that link will then be what guards an address change.
-
-## 3. A blocked user can still open the profile of the person who blocked them
-
-`GET /api/profiles/:userId` does not look at `blocks`. With A having blocked B, from B's browser:
+Printed from inside the running container:
 
 ```
-profil de A lu par B  ->  200, full profile: name, age, bio, fame, distance, isOnline, lastSeen
+CLIENT_URL  : undefined
+SMTP_FROM   : undefined
+lien genere : undefined/verify-email?token=abc123
 ```
 
-The rule is one-directional: A keeps access to B's profile (that is where the unblock button lives),
-B loses access to A's. So the check is `blocker_id = :targetId AND blocked_id = :viewerId` only —
-not the two-way `OR` used in `likeUser`, which would lock A out.
+So **email verification and password reset both send a dead link**, and the From header reads
+`<undefined>`. Both are on the evaluation sheet and both will be tested.
 
-Around four lines. Answer 403 or 404; the frontend already renders "Profile unavailable".
+It runs because `tsx` strips types without checking them — `npx tsc --noEmit` reports these as four
+`TS2339` errors, so the backend does not typecheck any more. Nothing in the pipeline runs it, which
+is why it stayed invisible; wiring `tsc --noEmit` into `make test` would have caught it instantly.
 
-## 4. A profile too incomplete to use the site is still shown to everyone else
+**Fix:** point `mailer.ts` at `env.FRONTEND_URL`, the name you standardised on, and either restore
+`SMTP_FROM` (adding it to `.env.example`, where it is missing) or fall back to `env.SMTP_USER`.
 
-The completeness gate at
-[browsing.service.ts:98](../../backend/src/modules/browsing/browsing.service.ts) counts avatars for
-`$1` — the **viewer** — never for the candidates. Measured on a user with zero pictures:
+## 2. Two of the new checks answer 500 instead of their own message
+
+The logic is right and the wording is right — they just never reach the client. Both throw a plain
+`Error` from the service, and `errorHandler` only maps Postgres codes and multer, so both fall
+through to the generic 500:
 
 ```
-can they browse?                 403   (locked out)
-do they appear in suggestions?   yes
-do they appear in search?        yes
-is their profile readable?       200
+GET /api/profiles/7   as a blocked user   -> 500  {"error":"Internal server error"}
+PUT /api/profiles/me  with a 100k bio     -> 500  {"error":"Internal server error"}
+
+# what the log says one line later
+Error: Profile unavailable
+Error: Biography must not exceed 500 characters.
 ```
 
-One clause fixes it:
+The biography case is capped at 500 by the frontend so it needs curl, but **the blocked-profile case
+is reachable from a browser**, and the sheet counts any 5xx as a crash.
 
-```sql
-AND EXISTS (SELECT 1 FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE)
-```
+**Fix:** give deliberate business errors a status — `err.status = 403` / `400`, or a small
+`AppError` class — and have `errorHandler` use it before falling back to 500. The messages are
+already written; they just need a status to travel with.
 
-## 5. The same person can be reported endlessly
+## 3. `@matcha/shared` was removed from backend/package.json but is still imported
 
-Clicking Report twice creates two rows, and nothing tells the reporter it is already done. A unique
-index on `(reporter_id, reported_id)` would settle it.
-
-## 6. The biography has no server-side length limit
-
-`PUT /api/profiles/me` accepted a 100 000-character biography with a 200. The frontend caps it at
-500, but the cap has to exist on the server too — the column is `TEXT`, so nothing stops it.
-
-It was rendering that string that exposed a matching frontend bug (a single unbroken word blew the
-page width out to 932 000px, now fixed with `break-words`), so this is worth closing on both sides.
-A `VARCHAR(500)` or a length check in the validator is enough.
+[chat.service.ts:3](../../backend/src/modules/chat/chat.service.ts) still has
+`import { ConversationSummary } from '@matcha/shared'`. It is a type-only import, so the compiler
+erases it and nothing breaks at runtime — but the dependency is gone from the manifest and the npm
+workspace link is the only reason resolution still works. Either restore the dependency or move the
+type into `backend/src`.
