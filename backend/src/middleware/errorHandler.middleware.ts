@@ -1,9 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
+import { AppError } from '../utils/errors';
 import multer from 'multer';
 
 const DOMAIN_ERROR_STATUS: Record<string, number> = {
   'Profile incomplete': 403,
   'Profile not found': 404,
+  'Profile unavailable': 403,
+  'Biography must not exceed': 400,
   'Chat restricted': 403,
   'You cannot like your own profile': 400,
   'You cannot unlike yourself': 400,
@@ -29,19 +32,13 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ) {
-  // Handle static missing files or explicit 404 errors
-  if (err.code === 'ENOENT' || err.status === 404) {
-    res.status(404).json({ error: 'File or resource not found' });
+  // Handle custom AppErrors
+  if (err instanceof AppError) {
+    res.status(err.status).json({ error: err.message });
     return;
   }
 
-  // Handle file upload and multer validation errors
-  if (err instanceof multer.MulterError || (err.message && err.message.includes('Invalid file type'))) {
-    res.status(400).json({ error: err.message });
-    return;
-  }
-
-  // Handle known domain errors with their intended status codes
+  // Handle known domain errors using the status map
   if (err instanceof Error) {
     for (const [prefix, status] of Object.entries(DOMAIN_ERROR_STATUS)) {
       if (err.message.startsWith(prefix)) {
@@ -49,6 +46,18 @@ export function errorHandler(
         return;
       }
     }
+  }
+
+  // Handle static missing files or explicit 404 errors
+  if (err.code === 'ENOENT' || err.status === 404) {
+    res.status(404).json({ error: 'File or resource not found' });
+    return;
+  }
+
+  // Handle multer / file upload errors
+  if (err instanceof multer.MulterError || (err.message && err.message.includes('Invalid file type'))) {
+    res.status(400).json({ error: err.message });
+    return;
   }
 
   // Handle PostgreSQL foreign key violation error

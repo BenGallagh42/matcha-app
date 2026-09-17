@@ -12,7 +12,7 @@ const transporter = nodemailer.createTransport({
 });
 
 export async function sendVerificationEmail(email: string, token: string): Promise<void> {
-  const verificationUrl = `${env.CLIENT_URL}/verify-email?token=${token}`;
+  const verificationUrl = `${env.FRONTEND_URL}/verify-email?token=${token}`;
 
   await transporter.sendMail({
     from: `"Matcha Dating" <${env.SMTP_FROM}>`,
@@ -29,7 +29,7 @@ export async function sendVerificationEmail(email: string, token: string): Promi
 }
 
 export async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
-  const resetUrl = `${env.CLIENT_URL}/reset-password?token=${token}`;
+  const resetUrl = `${env.FRONTEND_URL}/reset-password?token=${token}`;
 
   await transporter.sendMail({
     from: `"Matcha Dating" <${env.SMTP_FROM}>`,
