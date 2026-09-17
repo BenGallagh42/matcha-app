@@ -6,7 +6,7 @@ import {
   getProfileByUserId,
   updateProfile,
 } from '../../src/modules/profiles/profiles.service';
-import { isProfileComplete } from '../../src/modules/browsing/browsing.service';
+import { queryIsProfileComplete } from '../../src/modules/browsing/browsing.service';
 import { calculateDistanceKm } from '../../src/utils/distance.util';
 import { requestPasswordReset } from '../../src/modules/auth/auth.service';
 import * as mailer from '../../src/utils/mailer';
@@ -44,7 +44,7 @@ describe('Profiles & Distance Domain', () => {
   describe('Profile Completeness Gate', () => {
     it('checks that false is returned if user profile does not exist', async () => {
       vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -52,7 +52,7 @@ describe('Profiles & Distance Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: null, sexual_preference: 'bisexual', biography: 'Hello world', latitude: 13.75, longitude: 100.5, avatar_count: '1' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -60,7 +60,7 @@ describe('Profiles & Distance Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: 'male', sexual_preference: 'bisexual', biography: 'Hello world', latitude: null, longitude: null, avatar_count: '1' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -68,7 +68,7 @@ describe('Profiles & Distance Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: 'male', sexual_preference: 'bisexual', biography: 'Hello world', latitude: 13.75, longitude: 100.5, avatar_count: '0' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(false);
     });
 
@@ -76,7 +76,7 @@ describe('Profiles & Distance Domain', () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: 'male', sexual_preference: 'bisexual', biography: 'Coding student', latitude: 13.7563, longitude: 100.5018, avatar_count: '1' }],
       } as any);
-      const complete = await isProfileComplete(1);
+      const complete = await queryIsProfileComplete(1);
       expect(complete).toBe(true);
     });
   });
@@ -115,6 +115,7 @@ describe('Profiles & Distance Domain', () => {
     });
 
     it('checks that email and exact GPS coordinates are redacted for third-party profile views (S1/S2)', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any); // block check query (Item 3)
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ id: 2, username: 'bob', email: 'bob@example.com', first_name: 'Bob', last_name: 'Smith', fame_rating: '4.5', latitude: '13.7367', longitude: '100.5231', location_name: 'Bangkok', is_custom_location: false, is_online: true, last_seen: null }],
       } as any);

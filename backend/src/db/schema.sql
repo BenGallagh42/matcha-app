@@ -1,21 +1,21 @@
 DROP TABLE IF EXISTS notifications, messages, reports, blocks, views, likes, pictures, profile_tags, tags, profiles, users CASCADE;
 
--- 1. Authentication & Core User Data
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
     email VARCHAR(255) UNIQUE NOT NULL,
+    pending_email VARCHAR(255),
     username VARCHAR(50) UNIQUE NOT NULL,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     is_verified BOOLEAN DEFAULT FALSE,
     verification_token VARCHAR(255),
+    verification_token_expires_at TIMESTAMP,
     reset_token VARCHAR(255),
     reset_token_expires_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Extended Profile & Location Management
 CREATE TABLE profiles (
     user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     gender VARCHAR(20),
@@ -31,7 +31,6 @@ CREATE TABLE profiles (
     last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. Interests & Tags
 CREATE TABLE tags (
     id SERIAL PRIMARY KEY,
     name VARCHAR(50) UNIQUE NOT NULL
@@ -43,7 +42,6 @@ CREATE TABLE profile_tags (
     PRIMARY KEY (user_id, tag_id)
 );
 
--- 4. Photos (Up to 5 pictures, designated profile picture)
 CREATE TABLE pictures (
     id SERIAL PRIMARY KEY,
     user_id INT REFERENCES users(id) ON DELETE CASCADE,
@@ -52,7 +50,6 @@ CREATE TABLE pictures (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 5. User Interactions & Moderation
 CREATE TABLE likes (
     liker_id INT REFERENCES users(id) ON DELETE CASCADE,
     liked_id INT REFERENCES users(id) ON DELETE CASCADE,
@@ -79,10 +76,10 @@ CREATE TABLE reports (
     reporter_id INT REFERENCES users(id) ON DELETE CASCADE,
     reported_id INT REFERENCES users(id) ON DELETE CASCADE,
     reason TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT unique_user_report UNIQUE (reporter_id, reported_id)
 );
 
--- 6. Real-Time Chat & Notifications
 CREATE TABLE messages (
     id SERIAL PRIMARY KEY,
     sender_id INT REFERENCES users(id) ON DELETE CASCADE,

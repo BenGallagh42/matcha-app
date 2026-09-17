@@ -111,12 +111,18 @@ export async function reportUser(
     throw new Error('You cannot report yourself');
   }
 
-  const result = await pool.query<{ id: number }>(
-    `INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3) RETURNING id`,
-    [reporterId, reportedId, reason]
-  );
-
-  return result.rows[0];
+  try {
+    const result = await pool.query<{ id: number }>(
+      `INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3) RETURNING id`,
+      [reporterId, reportedId, reason]
+    );
+    return result.rows[0];
+  } catch (err: any) {
+    if (err.code === '23505') {
+      throw new Error('You have already reported this user');
+    }
+    throw err;
+  }
 }
 
 export async function blockUser(blockerId: number, blockedId: number): Promise<void> {

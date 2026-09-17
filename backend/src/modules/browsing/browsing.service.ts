@@ -59,6 +59,14 @@ export interface PaginatedBrowsingResult {
   offset: number;
 }
 
+interface CurrentUserContext {
+  gender: string;
+  sexual_preference: string;
+  latitude: number;
+  longitude: number;
+  fame_rating: number;
+}
+
 interface UserProfileCheckRow {
   gender: string | null;
   sexual_preference: string | null;
@@ -69,13 +77,11 @@ interface UserProfileCheckRow {
   avatar_count: string;
 }
 
-// handles calculating the composite recommendation match score for a candidate
 export function calculateMatchScore(candidate: {
   distance: number;
   common_tags_count: number;
   fame_rating: number;
 }): number {
-
   const distanceScore = Math.max(0, 100 * Math.exp(-candidate.distance / 25));
   const tagScore = Math.min(100, candidate.common_tags_count * 25);
   const fameScore = Math.min(100, Math.max(0, candidate.fame_rating));
@@ -91,8 +97,7 @@ export function calculateMatchScore(candidate: {
   );
 }
 
-// handles verifying if a user profile is complete enough for discovery browsing
-export async function isProfileComplete(userId: number): Promise<boolean> {
+export async function queryIsProfileComplete(userId: number): Promise<boolean> {
   const result = await pool.query<UserProfileCheckRow>(
     `SELECT p.gender, p.sexual_preference, p.biography, p.latitude, p.longitude, p.fame_rating,
             (SELECT COUNT(*) FROM pictures pic WHERE pic.user_id = $1 AND pic.is_profile_picture = true) as avatar_count
@@ -101,38 +106,19 @@ export async function isProfileComplete(userId: number): Promise<boolean> {
     [userId]
   );
 
-  if (result.rows.length === 0) {
-    return false;
-  }
+  if (result.rows.length === 0) return false;
 
   const profile = result.rows[0];
   const avatarCount = parseInt(profile.avatar_count, 10);
 
-  if (!profile.gender || !profile.sexual_preference || !profile.biography) {
-    return false;
-  }
-
-  if (profile.latitude === null || profile.longitude === null) {
-    return false;
-  }
-
-  if (isNaN(avatarCount) || avatarCount === 0) {
-    return false;
-  }
+  if (!profile.gender || !profile.sexual_preference || !profile.biography) return false;
+  if (profile.latitude === null || profile.longitude === null) return false;
+  if (isNaN(avatarCount) || avatarCount === 0) return false;
 
   return true;
 }
 
-// handles fetching, filtering, sorting, and paginating discovery candidates for the user
-export async function getBrowsingCandidates(
-  userId: number,
-  filters: BrowsingFilters = {}
-): Promise<PaginatedBrowsingResult> {
-  const complete = await isProfileComplete(userId);
-  if (!complete) {
-    throw new Error('Profile incomplete. Please upload an avatar, fill in required fields, and set your location before browsing.');
-  }
-
+async function queryCurrentUserContext(userId: number): Promise<CurrentUserContext> {
   const userRes = await pool.query<{
     gender: string;
     sexual_preference: string;
@@ -149,14 +135,17 @@ export async function getBrowsingCandidates(
     throw new Error('Profile not found');
   }
 
-  const currentUserRow = userRes.rows[0];
-  const currentUser = {
-    ...currentUserRow,
-    latitude: parseFloat(String(currentUserRow.latitude)),
-    longitude: parseFloat(String(currentUserRow.longitude)),
-    fame_rating: parseFloat(String(currentUserRow.fame_rating))
+  const row = userRes.rows[0];
+  return {
+    gender: row.gender || 'other',
+    sexual_preference: row.sexual_preference || 'bisexual',
+    latitude: parseFloat(String(row.latitude)),
+    longitude: parseFloat(String(row.longitude)),
+    fame_rating: parseFloat(String(row.fame_rating)),
   };
+}
 
+function queryBuildCandidates(userId: number, currentUser: CurrentUserContext, filters: BrowsingFilters): { query: string; params: any[] } {
   let query = `
     SELECT u.id, u.username, u.first_name, u.last_name, p.is_online,
            p.gender, COALESCE(p.sexual_preference, 'bisexual') as sexual_preference,
@@ -175,38 +164,21 @@ export async function getBrowsingCandidates(
     WHERE u.id != $1
       AND p.latitude IS NOT NULL
       AND p.longitude IS NOT NULL
+      AND EXISTS (SELECT 1 FROM pictures WHERE user_id = u.id AND is_profile_picture = TRUE)
       AND u.id NOT IN (
         SELECT blocked_id FROM blocks WHERE blocker_id = $1
         UNION
         SELECT blocker_id FROM blocks WHERE blocked_id = $1
       )
+      AND (CASE WHEN $2 = 'male' THEN p.gender = 'male' WHEN $2 = 'female' THEN p.gender = 'female' ELSE TRUE END)
+      AND (CASE WHEN COALESCE(p.sexual_preference, 'bisexual') = 'male' THEN $3 = 'male' WHEN COALESCE(p.sexual_preference, 'bisexual') = 'female' THEN $3 = 'female' ELSE TRUE END)
   `;
 
-  const params: (string | number | string[])[] = [userId];
+  const prefTarget = currentUser.sexual_preference === 'male' ? 'male' : currentUser.sexual_preference === 'female' ? 'female' : 'bisexual';
+  const genderTarget = currentUser.gender;
 
-  // handles two-way orientation and preference matching
-  query += `
-    AND (
-      CASE
-        WHEN $2 = 'male' THEN p.gender = 'male'
-        WHEN $2 = 'female' THEN p.gender = 'female'
-        ELSE TRUE
-      END
-    )
-    AND (
-      CASE
-        WHEN COALESCE(p.sexual_preference, 'bisexual') = 'male' THEN $3 = 'male'
-        WHEN COALESCE(p.sexual_preference, 'bisexual') = 'female' THEN $3 = 'female'
-        ELSE TRUE
-      END
-    )
-  `;
-  params.push(
-    currentUser.sexual_preference === 'male' ? 'male' : currentUser.sexual_preference === 'female' ? 'female' : 'bisexual',
-    currentUser.gender || 'other'
-  );
+  const params: any[] = [userId, prefTarget, genderTarget];
 
-  // handles optional age range filtering
   if (filters.minAge) {
     params.push(Number(filters.minAge));
     query += ` AND EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)) >= $${params.length}`;
@@ -215,8 +187,6 @@ export async function getBrowsingCandidates(
     params.push(Number(filters.maxAge));
     query += ` AND EXTRACT(YEAR FROM AGE(NOW(), p.birthdate)) <= $${params.length}`;
   }
-
-  // handles optional fame rating filtering
   if (filters.minFame) {
     params.push(Number(filters.minFame));
     query += ` AND p.fame_rating >= $${params.length}`;
@@ -225,8 +195,6 @@ export async function getBrowsingCandidates(
     params.push(Number(filters.maxFame));
     query += ` AND p.fame_rating <= $${params.length}`;
   }
-
-  // handles optional tag criteria filtering
   if (filters.tags) {
     const filterTags = Array.isArray(filters.tags)
       ? filters.tags
@@ -241,80 +209,71 @@ export async function getBrowsingCandidates(
     }
   }
 
-  const candidateRes = await pool.query<CandidateRow>(query, params);
+  return { query, params };
+}
 
-  let maxDistance = 1000;
-  if (filters.maxDistance) {
-    maxDistance = Number(filters.maxDistance);
-  }
+function handleProcessAndFilterRows(rows: CandidateRow[], currentUser: CurrentUserContext, filters: BrowsingFilters): BrowsingCandidate[] {
+  const maxDistance = filters.maxDistance ? Number(filters.maxDistance) : 1000;
 
-  // handles mapping raw rows to candidates, computing distance and match score
-  let candidates = candidateRes.rows
-    .map((candidate: CandidateRow): BrowsingCandidate => {
-      const parsedLat = parseFloat(String(candidate.latitude));
-      const parsedLng = parseFloat(String(candidate.longitude));
-      const parsedFame = parseFloat(String(candidate.fame_rating));
+  const candidates = rows
+    .map((row): BrowsingCandidate => {
+      const lat = parseFloat(String(row.latitude));
+      const lng = parseFloat(String(row.longitude));
+      const fame = parseFloat(String(row.fame_rating));
 
-      const rawDistance = calculateDistanceKm(
-        currentUser.latitude,
-        currentUser.longitude,
-        parsedLat,
-        parsedLng
-      );
-
-      const matchScore = calculateMatchScore({
-        distance: rawDistance,
-        common_tags_count: candidate.common_tags_count,
-        fame_rating: parsedFame,
-      });
-
+      const rawDistance = calculateDistanceKm(currentUser.latitude, currentUser.longitude, lat, lng);
       const distance = Math.round(rawDistance * 10) / 10;
+      const matchScore = calculateMatchScore({ distance: rawDistance, common_tags_count: row.common_tags_count, fame_rating: fame });
 
-      const { latitude: _lat, longitude: _lng, ...rest } = candidate;
-      return {
-        ...rest,
-        fame_rating: parsedFame,
-      distance,
-        matchScore,
-      };
+      const { latitude: _lat, longitude: _lng, ...rest } = row;
+      return { ...rest, fame_rating: fame, distance, matchScore };
     })
-    .filter((candidate: BrowsingCandidate) => candidate.distance <= maxDistance);
+    .filter((c) => c.distance <= maxDistance);
 
-  // handles candidate sorting logic based on filters or default match score
+  return handleFilterCandidates(candidates, filters);
+}
+
+function handleFilterCandidates(candidates: BrowsingCandidate[], filters: { sortBy?: string; order?: string }): BrowsingCandidate[] {
   if (filters.sortBy) {
     const order = filters.order === 'desc' ? -1 : 1;
-    candidates.sort((a, b) => {
-      if (filters.sortBy === 'age') {
-        return ((a.age || 0) - (b.age || 0)) * order;
-      }
-      if (filters.sortBy === 'fame') {
-        return (a.fame_rating - b.fame_rating) * order;
-      }
-      if (filters.sortBy === 'commonTags') {
-        return (a.common_tags_count - b.common_tags_count) * order;
-      }
-      return (a.distance - b.distance) * order;
-    });
-  } else {
-    // handles sorting by multi-criteria match score descending by default
-    candidates.sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+    const getValue = {
+      age: (user: BrowsingCandidate) => user.age || 0,
+      fame: (user: BrowsingCandidate) => user.fame_rating,
+      commonTags: (user: BrowsingCandidate) => user.common_tags_count,
+    }[filters.sortBy] || ((user: BrowsingCandidate) => user.distance);
+
+    return candidates.sort((a, b) => (getValue(a) - getValue(b)) * order);
   }
 
-  // handles server-side pagination slicing
+  return candidates.sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+}
+
+export async function getBrowsingCandidates(
+  userId: number,
+  filters: BrowsingFilters = {}
+): Promise<PaginatedBrowsingResult> {
+  if (!(await queryIsProfileComplete(userId))) {
+    throw new Error('Profile incomplete. Please upload an avatar, fill in required fields, and set your location before browsing.');
+  }
+
+  const currentUser = await queryCurrentUserContext(userId);
+  const { query, params } = queryBuildCandidates(userId, currentUser, filters);
+
+  const candidateRes = await pool.query<CandidateRow>(query, params);
+  const candidates = handleProcessAndFilterRows(candidateRes.rows, currentUser, filters);
+
   const total = candidates.length;
   const limit = filters.limit !== undefined ? Number(filters.limit) : 20;
   const offset = filters.offset !== undefined ? Number(filters.offset) : 0;
-  const paginatedData = candidates.slice(offset, offset + limit);
 
   return {
-    data: paginatedData,
+    data: candidates.slice(offset, offset + limit),
     total,
     limit,
     offset,
   };
 }
 
-// handles proxying search browsing requests with identical discovery behavior
 export async function searchBrowsingCandidates(
   userId: number,
   filters: BrowsingFilters = {}
