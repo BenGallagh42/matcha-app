@@ -11,6 +11,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CompassIcon } from '@phosphor-icons/react';
 import * as browsingApi from '@/api/browsing.api';
 import { ApiError } from '@/api/client';
+import { rememberBrowseList } from '@/lib/browseList';
 import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { BrowseFilters } from '@/components/BrowseFilters';
@@ -92,6 +93,7 @@ export default function BrowsePage() {
       .then((page) => {
         setCandidates(page.items);
         setTotal(page.total);
+        rememberBrowseList('browse', page.items.map((item) => item.id));
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -130,7 +132,9 @@ export default function BrowsePage() {
         // window and hand back someone already on screen.
         setCandidates((current) => {
           const seen = new Set((current ?? []).map((item) => item.id));
-          return [...(current ?? []), ...page.items.filter((item) => !seen.has(item.id))];
+          const merged = [...(current ?? []), ...page.items.filter((item) => !seen.has(item.id))];
+          rememberBrowseList('browse', merged.map((item) => item.id));
+          return merged;
         });
         setTotal(page.total);
         setLoadingMore(false);
@@ -174,7 +178,7 @@ export default function BrowsePage() {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {Array.from({ length: 8 }, (_, index) => (
             <li key={index}>
-              <CandidateCardSkeleton featured={index === 0} />
+              <CandidateCardSkeleton />
             </li>
           ))}
         </ul>
@@ -219,13 +223,12 @@ export default function BrowsePage() {
 
       {!loading && !error && candidates && candidates.length > 0 && (
         <ul className="grid auto-rows-min grid-cols-2 gap-3 sm:grid-cols-4">
-          {candidates.map((candidate, index) => (
-            <li key={candidate.id} className={index === 0 ? 'col-span-2 row-span-2' : undefined}>
+          {candidates.map((candidate) => (
+            <li key={candidate.id}>
               <CandidateCard
                 candidate={candidate}
                 myTags={myTags}
                 isOnline={onlineUserIds.has(candidate.id) || candidate.isOnline}
-                featured={index === 0}
               />
             </li>
           ))}

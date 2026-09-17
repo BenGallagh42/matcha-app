@@ -8,7 +8,8 @@
  *   SocketProvider  above the routes, so the connection survives navigation
  */
 
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { SocketProvider } from '@/context/SocketContext';
 import { NotificationsProvider } from '@/context/NotificationsContext';
@@ -27,6 +28,15 @@ import ChatPage from '@/pages/ChatPage';
 import SearchPage from '@/pages/SearchPage';
 import MyProfilePage from '@/pages/MyProfilePage';
 import NotFoundPage from '@/pages/NotFoundPage';
+
+/** Every route change starts at the top; the browser would otherwise keep the previous scroll. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 /** Wraps a protected page in the header/main/footer shell. */
 function Shell({ children }: { children: React.ReactNode }) {
@@ -60,6 +70,7 @@ export default function App() {
       {/* Opting into the v7 behaviours now silences two console warnings and
           avoids a behaviour change when react-router is upgraded. */}
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ScrollToTop />
         <AuthProvider>
           <SocketProvider>
             <NotificationsProvider>

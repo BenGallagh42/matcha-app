@@ -162,7 +162,7 @@ export default function ProfileSetupPage() {
       });
 
       await refreshUser();
-      navigate('/browse', { replace: true });
+      navigate('/profile', { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors) {
         setErrors(err.fieldErrors);

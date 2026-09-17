@@ -209,12 +209,12 @@ function Footer() {
           </div>
 
           <nav aria-label="Footer">
-            <ul className="flex flex-col gap-2 sm:items-end">
+            <ul className="flex flex-wrap items-center gap-x-6 gap-y-0">
               {FOOTER_LINKS.map(({ to, label }) => (
                 <li key={to}>
                   <Link
                     to={to}
-                    className="flex min-h-11 items-center text-sm text-stone underline-offset-4 transition-colors duration-150 hover:text-ink hover:underline sm:justify-end"
+                    className="flex min-h-11 items-center text-sm text-stone underline-offset-4 transition-colors duration-150 hover:text-ink hover:underline"
                   >
                     {label}
                   </Link>
@@ -226,9 +226,6 @@ function Footer() {
 
         <div className="flex flex-col gap-2 border-t border-line pt-6 text-xs text-stone sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Matcha</p>
-          <p>
-            Your exact location is never shown to anyone — only how far away you are.
-          </p>
         </div>
       </div>
     </footer>

@@ -9,6 +9,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
+  CaretLeftIcon,
+  CaretRightIcon,
   HeartIcon,
   HeartBreakIcon,
   ProhibitIcon,
@@ -21,6 +23,7 @@ import * as profilesApi from '@/api/profiles.api';
 import * as interactionsApi from '@/api/interactions.api';
 import { ApiError } from '@/api/client';
 import { isValidUserId } from '@/lib/validation';
+import { neighbours } from '@/lib/browseList';
 import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { PhotoGallery } from '@/components/PhotoGallery';
@@ -32,6 +35,39 @@ import type { Profile } from '@/types/ui.types';
 type Dialog = 'block' | 'report' | 'unlike' | null;
 
 /** Stored values are free text, so unexpected ones are shown rather than hidden. */
+/** One arrow. Rendered disabled rather than removed, so the pair never shifts. */
+function ProfileStep({
+  to,
+  label,
+  className,
+}: {
+  to: number | null;
+  label: string;
+  className: string;
+}) {
+  const shared =
+    'absolute top-1/2 z-10 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-stone shadow-sm transition-[transform,color,border-color] duration-150 md:flex';
+  const isNext = label.startsWith('Next');
+
+  if (to === null) {
+    return (
+      <span aria-hidden="true" className={`${shared} ${className} opacity-30`}>
+        {isNext ? <CaretRightIcon size={18} /> : <CaretLeftIcon size={18} />}
+      </span>
+    );
+  }
+
+  return (
+    <Link
+      to={`/users/${to}`}
+      aria-label={label}
+      className={`${shared} ${className} hover:border-matcha hover:text-matcha-deep active:scale-[0.94]`}
+    >
+      {isNext ? <CaretRightIcon size={18} /> : <CaretLeftIcon size={18} />}
+    </Link>
+  );
+}
+
 function describeGender(gender: string | null): string {
   if (gender === 'female') return 'Woman';
   if (gender === 'male') return 'Man';
@@ -67,11 +103,19 @@ export default function UserProfilePage() {
   const [likeSentThisVisit, setLikeSentThisVisit] = useState(false);
   /** The profile payload carries no block flag, so it comes from the block list. */
   const [isBlocked, setIsBlocked] = useState(false);
+  /** Ids either side of this one in the list you were browsing, if any. */
+  const [siblings, setSiblings] = useState<{ previous: number | null; next: number | null }>({
+    previous: null,
+    next: null,
+  });
 
   // Fetching this page logs a profile visit. React StrictMode runs effects twice
   // in development, which would record two visits and inflate their fame rating,
   // so the fetch is fired once per target id.
   const fetchedFor = useRef<number | null>(null);
+
+  /** Where a touch began, so a swipe can be told from a scroll or a tap. */
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -90,6 +134,24 @@ export default function UserProfilePage() {
     },
     [targetId]
   );
+
+  useEffect(() => {
+    setSiblings(neighbours(targetId));
+  }, [targetId]);
+
+  // Left and right walk the list, the way a gallery does. Ignored while typing,
+  // so the report dialog's textarea is not hijacked.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return;
+      const to = event.key === 'ArrowLeft' ? siblings.previous : siblings.next;
+      if (to !== null) navigate(`/users/${to}`);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [siblings, navigate]);
 
   useEffect(() => {
     if (!isValidUserId(targetId)) {
@@ -194,8 +256,48 @@ export default function UserProfilePage() {
   // is the point.
   const distance = profile.distance ?? null;
 
+  const hasSiblings = siblings.previous !== null || siblings.next !== null;
+
+  // Swiping left moves forward, as in any gallery. The horizontal travel has to
+  // beat the vertical by a clear margin, otherwise scrolling the page would
+  // change profile under the reader's thumb.
+  function onTouchStart(event: React.TouchEvent) {
+    const touch = event.touches[0];
+    touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  }
+
+  function onTouchEnd(event: React.TouchEvent) {
+    const start = touchStart.current;
+    const touch = event.changedTouches[0];
+    touchStart.current = null;
+    if (!start || !touch) return;
+
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+    const to = dx < 0 ? siblings.next : siblings.previous;
+    if (to !== null) navigate(`/users/${to}`);
+  }
+
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-8">
+    <div
+      className="relative mx-auto flex max-w-4xl flex-col gap-8"
+      onTouchStart={hasSiblings ? onTouchStart : undefined}
+      onTouchEnd={hasSiblings ? onTouchEnd : undefined}
+    >
+      {/* Walking the list you came from. Hidden when this profile was not opened
+          from browse or search, since then there is no list to walk. */}
+      {hasSiblings && (
+        <>
+          <ProfileStep
+            to={siblings.previous}
+            label="Previous profile"
+            className="left-0 xl:-left-16"
+          />
+          <ProfileStep to={siblings.next} label="Next profile" className="right-0 xl:-right-16" />
+        </>
+      )}
       {/* A fixed photo column rather than a fraction of the viewport. At a 2fr
           share of a wide screen the portrait grew to roughly 575px tall while the
           text beside it ran to barely 400, leaving an obvious void. Capping the

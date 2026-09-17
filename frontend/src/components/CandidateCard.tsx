@@ -21,22 +21,20 @@ interface CandidateCardProps {
   myTags: string[];
   /** Live presence from the socket, which is fresher than the row's is_online. */
   isOnline: boolean;
-  /** The top result gets a bigger tile, because the list is sorted and it really is the best match. */
-  featured?: boolean;
 }
 
-export function CandidateCard({ candidate, myTags, isOnline, featured = false }: CandidateCardProps) {
+export function CandidateCard({ candidate, myTags, isOnline }: CandidateCardProps) {
   const shared = new Set(myTags);
   // Shared tags first: they are the reason this profile is worth opening.
   const tags = [...candidate.tags].sort((a, b) => Number(shared.has(b)) - Number(shared.has(a)));
 
   return (
-    <article className={featured ? 'col-span-2 row-span-2' : undefined}>
+    <article>
       <Link
         to={`/users/${candidate.id}`}
         className="group relative block h-full overflow-hidden rounded-xl bg-matcha-soft transition-transform duration-150 active:scale-[0.99]"
       >
-        <div className={featured ? 'aspect-square' : 'aspect-[3/4]'}>
+        <div className="aspect-[3/4]">
           {candidate.avatarUrl ? (
             <img
               src={candidate.avatarUrl}
@@ -54,7 +52,7 @@ export function CandidateCard({ candidate, myTags, isOnline, featured = false }:
 
         {/* Scrim only behind the text, so the face stays untouched. */}
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/55 to-transparent px-3 pt-10 pb-3 text-white">
-          <p className={featured ? 'font-display text-2xl leading-tight' : 'text-sm font-semibold'}>
+          <p className="text-sm font-semibold">
             {candidate.firstName}
             {candidate.age !== null && <span className="font-normal">, {candidate.age}</span>}
           </p>
@@ -72,7 +70,7 @@ export function CandidateCard({ candidate, myTags, isOnline, featured = false }:
 
           {tags.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1">
-              {tags.slice(0, featured ? 5 : 3).map((tag) => {
+              {tags.slice(0, 3).map((tag) => {
                 const isShared = shared.has(tag);
                 return (
                   <li
@@ -104,15 +102,8 @@ export function CandidateCard({ candidate, myTags, isOnline, featured = false }:
 }
 
 /** Placeholder matching the real tile's shape, so nothing shifts when results land. */
-export function CandidateCardSkeleton({ featured = false }: { featured?: boolean }) {
+export function CandidateCardSkeleton() {
   return (
-    <div className={featured ? 'col-span-2 row-span-2' : undefined}>
-      <div
-        className={[
-          'animate-pulse rounded-xl bg-matcha-soft',
-          featured ? 'aspect-square' : 'aspect-[3/4]',
-        ].join(' ')}
-      />
-    </div>
+    <div className="aspect-[3/4] animate-pulse rounded-xl bg-matcha-soft" />
   );
 }
