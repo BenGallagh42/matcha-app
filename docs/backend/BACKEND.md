@@ -193,17 +193,40 @@ erDiagram
 - Uses SQL transactions (`BEGIN`, `COMMIT`, `ROLLBACK`) in `auth.service.ts` so user creation and profile setup happen atomically without leaving orphaned data.
 - Unit tests for this are unnecessary as parameterization is built into `node-postgres`. Evaluators can have fun testing it.
 
+```bash
+# inside input fields
+admin' --
+
+' OR '1'='1
+
+' UNION SELECT null, null, null --
+
+'; DROP TABLE profiles; --
+
+'; SELECT pg_sleep(5); --
+```
+
 ### XSS & Input
 
 - [app.ts](../../backend/src/app.ts)
 - [auth.validators.ts](../../backend/src/validators/auth.validators.ts)
 - [auth.test.ts](../../backend/test/unit/auth.test.ts)
 - `Helmet` via `app.use(helmet())` automatically configures secure HTTP headers (`X-Content-Type-Options: nosniff`) to shield the app.
+  - `nosniff` tells the browser to strictly follow the file type `Content-Type` declared by the server. No MIME-sniffing (guessing).
 - *XSS (Cross-Site Scripting):*
   - is a vulnerability where attackers inject malicious client-side scripts into web pages viewed by other users.
-- `sanitizeString()` checks data types and trims trailing/leading whitespaces without HTML escaping at rest.
+- `sanitizeString()` checks data types and trims trailing/leading whitespaces without HTML escaping.
 - *Regex validation*
   - with `/^[a-zA-Z0-9_]{3,30}$/` enforced on usernames, along with email formats and name lengths.
+
+```bash
+# inside input fields
+<script>alert('XSS-Test')</script>
+
+<img src="does-not-exist.jpg" onerror="alert('XSS-Test')">
+
+<svg onload="alert('XSS-Test')">
+```
 
 ### Files
 
