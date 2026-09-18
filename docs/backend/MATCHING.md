@@ -56,7 +56,7 @@ Two clauses, both of which must hold:
 
 `$2` is the viewer's preference, `$3` is the viewer's gender.
 
-Checking both directions is what stops one-sided suggestions — a straight man is not shown to a
+Checking both directions is what stops one-sided suggestions - a straight man is not shown to a
 straight man just because the second one happens to be interested in men.
 
 `COALESCE(..., 'bisexual')` is where the "unspecified means bisexual" rule lives, and `ELSE TRUE`
@@ -104,7 +104,7 @@ const sortBy = filters.sortBy || 'distance';
 const order  = filters.order === 'desc' ? -1 : 1;
 ```
 
-The default is distance ascending — closest first.
+The default is distance ascending - closest first.
 
 ### Shared tag count
 
@@ -129,12 +129,12 @@ Defined in [fameRating.util.ts](../../backend/src/utils/fameRating.util.ts):
 
 ```
 fame = 10 + (likes received × 5) + (profile views × 1) + (mutual matches × 10)
-clamped to 0–100
+clamped to 0-100
 ```
 
 Everyone starts at 10. It is recalculated on the target whenever someone likes them, unlikes them,
-or views their profile. The subject leaves the definition open — *"you are responsible for defining
-what fame rating means, as long as your criteria are consistent"* — so this weighting is our choice:
+or views their profile. The subject leaves the definition open - *"you are responsible for defining
+what fame rating means, as long as your criteria are consistent"* - so this weighting is our choice:
 a mutual match is worth ten views, because it is a far stronger signal that someone is worth seeing.
 
 ### Distance
@@ -143,7 +143,7 @@ a mutual match is worth ten views, because it is a far stronger signal that some
 gives great-circle distance between two points on a sphere, with an Earth radius of 6371 km. The
 result is rounded to one decimal place in kilometres.
 
-It is straight-line distance, not travel distance — "3 km away" means 3 km as the crow flies.
+It is straight-line distance, not travel distance - "3 km away" means 3 km as the crow flies.
 
 ---
 
@@ -174,20 +174,20 @@ Today only the second half exists. The list is sorted by whichever single field 
 the default is distance alone. There is no combined relevance score weighing the three together, so
 a very close profile with nothing in common outranks a slightly further one sharing every interest.
 
-A weighted score — normalise each of the three, combine them, sort by the result, and keep the
-manual sorts as overrides — would close this. Tracked in [todo_backend.md](todo_backend.md).
+A weighted score - normalise each of the three, combine them, sort by the result, and keep the
+manual sorts as overrides - would close this. Tracked in [todo_backend.md](todo_backend.md).
 
 ### "Priority to users in the same geographical area" is only implicit
 
 The subject asks for it explicitly. Sorting by distance ascending gives it as a side effect when the
 default sort is in use, but choosing any other sort drops it entirely. There is no notion of an
-"area" — only a continuous distance.
+"area" - only a continuous distance.
 
 ### Search and suggestions are now the same function
 
 `searchBrowsingCandidates` currently just calls `getBrowsingCandidates` with the same arguments, so
-`/api/browsing/search` and `/api/browsing/candidates` behave identically. That is defensible — an
-advanced search is a filtered suggestion list — but it is worth knowing that the two endpoints are
+`/api/browsing/search` and `/api/browsing/candidates` behave identically. That is defensible - an
+advanced search is a filtered suggestion list - but it is worth knowing that the two endpoints are
 not doing different things.
 
 ### People you have already liked still appear

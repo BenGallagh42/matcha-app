@@ -1,8 +1,8 @@
 /**
  * Interest tags.
  *
- * Tags are shared across the whole site — the backend lowercases each one and
- * upserts it into a single `tags` table — and the number of tags two people share
+ * Tags are shared across the whole site - the backend lowercases each one and
+ * upserts it into a single `tags` table - and the number of tags two people share
  * is one of the three things matches are ranked on. That makes consistency matter:
  * if one person types "coding" and another types "programming", neither will ever
  * rank for the other.

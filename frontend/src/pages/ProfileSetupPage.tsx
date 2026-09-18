@@ -198,7 +198,7 @@ export default function ProfileSetupPage() {
                 <CircleIcon size={18} className="text-stone/50" aria-hidden="true" />
               )}
               <span className={item.done ? 'text-stone' : 'text-ink'}>{item.label}</span>
-              <span className="sr-only">{item.done ? ' — done' : ' — still needed'}</span>
+              <span className="sr-only">{item.done ? ' - done' : ' - still needed'}</span>
             </li>
           ))}
         </ul>

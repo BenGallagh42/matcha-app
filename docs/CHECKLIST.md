@@ -8,7 +8,7 @@ line says what to do and what should happen.
 ## Setup
 
 Two accounts are needed for anything involving two people. **Use two different browsers** (or one
-normal window and one private window) — two tabs of the same browser share `localStorage`, so the
+normal window and one private window) - two tabs of the same browser share `localStorage`, so the
 second login replaces the first.
 
 ```
@@ -58,13 +58,13 @@ crash.
 
 Changing the password from `/profile/setup`:
 
-- [ ] A wrong current password is refused **and you stay signed in** — the page does not bounce you
+- [ ] A wrong current password is refused **and you stay signed in** - the page does not bounce you
       to login
 - [ ] A new password that breaks the policy is refused with the reason, before any request is sent
 - [ ] The two new-password fields must match
 - [ ] Reusing the current password as the new one is refused
 - [ ] A correct change confirms, and the **new** password is the one that signs you back in
-- [ ] Your session in the other browser is still open — changing a password is not a logout
+- [ ] Your session in the other browser is still open - changing a password is not a logout
 
 ## 4. Extended profile
 
@@ -102,7 +102,7 @@ Changing the password from `/profile/setup`:
 - [ ] Every suggestion matches your orientation (a straight woman sees only men, and so on)
 - [ ] Someone with an unset orientation is treated as bisexual
 - [ ] You never see yourself
-- [ ] "Best match" is the default and is **not** a single-field sort — be ready to explain the
+- [ ] "Best match" is the default and is **not** a single-field sort - be ready to explain the
       45% distance / 35% tags / 20% fame score
 - [ ] The counter shows the **total**, not the page size
 - [ ] "Show more" appends the next 20, with no duplicates
@@ -112,7 +112,7 @@ Changing the password from `/profile/setup`:
 - [ ] The browser's back button returns to the previous filter set
 - [ ] The tag filter offers tags **other people use**, searchable, not the whole table at once
 - [ ] The sort control opens with Enter, moves with the arrows, picks with Enter, closes with
-      Escape, and focus comes back to the button — it is not a native `<select>`
+      Escape, and focus comes back to the button - it is not a native `<select>`
 
 ## 8. Search
 
@@ -127,7 +127,7 @@ Changing the password from `/profile/setup`:
 - [ ] Shows gender, orientation, biography, tags, fame, photos, age, distance
 - [ ] **Never** shows their email address
 - [ ] Shows "Online now" or the date and time of their last connection
-- [ ] Opening the profile records a visit — check it appears in **their** Visitors tab
+- [ ] Opening the profile records a visit - check it appears in **their** Visitors tab
 - [ ] Opening the same profile twice does not record four visits
 - [ ] A bad URL like `/users/999999999` shows "not valid", no crash, no 5xx
 
@@ -150,7 +150,7 @@ With two browsers, A and B.
 - [ ] A blocks B → confirmation first, saying what cannot be undone
 - [ ] B disappears from A's suggestions **and** from A's search results
 - [ ] The conversation disappears for both
-- [ ] B can no longer like A — the action is refused with a clear message
+- [ ] B can no longer like A - the action is refused with a clear message
 - [ ] B's visit to A's profile records nothing and raises no notification
 - [ ] A returns to B's profile → sees "You blocked …", with **Unblock** instead of Block, and no
       Like action
@@ -196,7 +196,7 @@ All five, each within 10 seconds and without reloading:
 - [ ] **A is already online when B logs in** → B still sees A as online, on the profile, the
       conversation list and the chat header alike. This is the one that used to fail: a status frame
       announces a *change*, so B needs a snapshot of who is already there
-- [ ] Both browsers agree — never "Online now" in one and "Offline" in the other
+- [ ] Both browsers agree - never "Online now" in one and "Offline" in the other
 - [ ] A logs out → B sees A offline with a last-seen time
 - [ ] A opens a **second tab** → still online, and **both tabs receive messages**
 - [ ] A closes one of the two tabs → still online, the other tab still receives
@@ -205,7 +205,7 @@ All five, each within 10 seconds and without reloading:
 
 ## 15. Compatibility and layout
 
-- [ ] The whole run repeated in **Firefox** — no errors, no warnings
+- [ ] The whole run repeated in **Firefox** - no errors, no warnings
 - [ ] At **375px**: no horizontal scrolling on any page
 - [ ] At 375px the bottom tab bar replaces the header nav, and every target is comfortably tappable
 - [ ] Chat becomes a single pane on mobile and two panes from 1024px up

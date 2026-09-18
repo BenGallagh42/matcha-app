@@ -1,4 +1,4 @@
-# Frontend TODO — owner: Ben
+# Frontend TODO - owner: Ben
 
 Progress log so Tony can see where the frontend is without reading the diff.
 
@@ -16,22 +16,22 @@ something genuinely has to change server-side it goes in [todo_backend.md](../ba
 
 ---
 
-## 0. Foundation — done
+## 0. Foundation - done
 
 - [x] Dropped `socket.io-client`; the backend runs raw `ws`, which socket.io cannot talk to.
-- [x] `tsconfig.json` filled in — it was empty, so `npm run build` could not run at all.
+- [x] `tsconfig.json` filled in - it was empty, so `npm run build` could not run at all.
 - [x] Vite dev proxy for `/api`, `/uploads` and `/ws`, so the browser sees one origin.
 - [x] `ui.types.ts` with `Wire*` types kept separate where the wire shape differs from the app shape.
-- [x] `client.ts` — one request path, one `ApiError`, specific messages everywhere.
+- [x] `client.ts` - one request path, one `ApiError`, specific messages everywhere.
 - [x] Six `*.api.ts` modules.
-- [x] `AuthContext` — three states so a refresh never flashes the login page; a token is only
+- [x] `AuthContext` - three states so a refresh never flashes the login page; a token is only
       discarded on a real 401, not on a network error.
-- [x] `SocketContext` — one socket above the router, backoff reconnect, no retry on close codes
+- [x] `SocketContext` - one socket above the router, backoff reconnect, no retry on close codes
       4001/4002 which mean the token is dead.
-- [x] `NotificationsContext` — unread counts for notifications and messages, live over the socket.
+- [x] `NotificationsContext` - unread counts for notifications and messages, live over the socket.
 - [x] Route guards, app shell with a bottom tab bar under `md`, error boundary, 404.
 
-## 1. Auth pages — done
+## 1. Auth pages - done
 
 - [x] `/register`, `/verify-email`, `/login`, `/forgot-password`, `/reset-password`, logout.
 
@@ -39,39 +39,39 @@ Verified end to end: register creates an unverified user, login before verificat
 backend's exact wording, the token verifies, login then lands on profile setup, and a reset token
 changes the password and invalidates the old one.
 
-## 2. Profile — done
+## 2. Profile - done
 
-- [x] `/profile/setup` — one page with a checklist mirroring the backend's completeness rule.
+- [x] `/profile/setup` - one page with a checklist mirroring the backend's completeness rule.
       Doubles as the edit screen, retitling itself once complete.
 - [x] First name, last name and email editable (IV.2). Email is only sent when it changed, because
       the backend re-verifies any address it receives.
-- [x] **Password change** (IV.2 again — the password is given at registration too). Its own
+- [x] **Password change** (IV.2 again - the password is given at registration too). Its own
       collapsible form, because it posts to its own endpoint and must not be submitted by the
       profile's Save button. Asks for the current password, applies the registration policy, and
       refuses a new password equal to the old one.
 - [x] Tag input with suggestions, shared with the search filter via `lib/tags.ts`.
-- [x] Photo manager — up to 5, JPEG/PNG/WebP, 5 MB, avatar choice, delete.
-- [x] Location — GPS behind the browser permission prompt, place search, and a built-in city list
+- [x] Photo manager - up to 5, JPEG/PNG/WebP, 5 MB, avatar choice, delete.
+- [x] Location - GPS behind the browser permission prompt, place search, and a built-in city list
       so coordinates are reachable with no network.
-- [x] `/profile` — own profile with fame rating, and tabs for who viewed and who liked.
+- [x] `/profile` - own profile with fame rating, and tabs for who viewed and who liked.
 
-## 3. Browsing and search — done
+## 3. Browsing and search - done
 
 - [x] Pagination. Both endpoints now answer `{data, total, limit, offset}` at 20 per page; the API
       layer unwraps it and both pages load more on demand, de-duplicating by id because a like or a
       block between two requests can shift the window. The count shown is the total, not the page.
 - [x] `/browse` with filters and sorting, all state in the URL so refresh, back and sharing work.
-- [x] `/search` — the IV.4 criteria, starting empty until a criterion is set.
+- [x] `/search` - the IV.4 criteria, starting empty until a criterion is set.
 - [x] A 400 for an incomplete profile routes to setup instead of surfacing as an error.
 
-## 4. Profile view — done
+## 4. Profile view - done
 
-- [x] `/users/:id` — gallery, bio, tags, fame, distance, age, gender and orientation.
+- [x] `/users/:id` - gallery, bio, tags, fame, distance, age, gender and orientation.
 - [x] Online state and last seen, live from the `user_status` frame.
 - [x] Like / like back / remove like, disabled with an explanation when the viewer has no avatar.
 - [x] Block and report, both behind a confirmation that says what cannot be undone.
 
-## 5. Chat — done
+## 5. Chat - done
 
 - [x] `/chat` and `/chat/:userId`, two panes from `lg` up.
 - [x] Sending over the socket, with the optimistic copy reconciled against the server's echo.
@@ -80,7 +80,7 @@ changes the password and invalidates the old one.
       delay the server sent, instead of leaving messages at "Sending…" waiting for an echo that will
       never come. 2000 characters maximum, counted only over the last 200.
 
-## 6. Notifications and badges — done
+## 6. Notifications and badges - done
 
 - [x] Bell with a counted badge, in the header and on the mobile tab bar.
 - [x] Unread message badge, same two places (IV.6 and IV.7 both say "from any page").
@@ -88,7 +88,7 @@ changes the password and invalidates the old one.
       offers.
 - [x] All five events arrive live over the socket.
 
-## 7. Cross-browser — done
+## 7. Cross-browser - done
 
 - [x] **Firefox 155.** Scripted pass over all fourteen routes, signed out and signed in: every page
       renders, the palette resolves (`bg-matcha` → `rgb(88, 123, 60)`), Fraunces loads, login and
@@ -98,7 +98,7 @@ changes the password and invalidates the old one.
 - [x] Chromium throughout development.
 - [x] 375px re-checked after the footer and profile-field changes.
 
-## 8. Accessibility — done, with one known limit
+## 8. Accessibility - done, with one known limit
 
 - [x] **Colour contrast.** Measured all 15 palette pairs. Three sat just under WCAG AA on `paper`:
       `stone` at 4.24, `matcha` at 4.32, `rose` at 4.40, plus `rose` on `rose-soft` at 4.06. All
@@ -111,7 +111,7 @@ changes the password and invalidates the old one.
       any size, and 375px is clean at normal text. Left alone deliberately: the header is shared by
       every page, and the subject does not ask for it.
 
-## 9. Waiting on the backend — nothing left
+## 9. Waiting on the backend - nothing left
 
 Every item this section was waiting on has landed. `hasLikedTarget` means removing a one-sided like
 survives a reload, `GET /api/tags` feeds the suggestions instead of a hardcoded copy of the seed,
@@ -121,7 +121,7 @@ exercisable while browsing, and both chat routes now return the same ISO timesta
 Two workarounds in the API layer are now no-ops and are kept as cheap guards: the
 duplicate-conversation filter and the timestamp normalisation in `chat.api.ts`.
 
-## 10. Bug sweep and polish — done
+## 10. Bug sweep and polish - done
 
 From Tony's review pass, plus what testing with two browsers turned up.
 
@@ -132,13 +132,13 @@ From Tony's review pass, plus what testing with two browsers turned up.
       grid child will not shrink below its content unless told to, so the fix is `break-words` plus
       `min-w-0` on every ancestor between the text and the page.
 - [x] **Navigating kept the old scroll position.** Reset on pathname change, in `App.tsx`.
-- [x] **Walking the browse list** — arrows, keyboard and swipe move to the next profile. The page is
+- [x] **Walking the browse list** - arrows, keyboard and swipe move to the next profile. The page is
       keyed by id, because React Router keeps a component mounted when only the parameter changes
       and the previous profile's state was leaking into the next one.
 - [x] **The tag filter listed a hardcoded copy of the seed.** It now reads `GET /api/tags`, with a
-      search box and twelve chips at a time — showing every tag in the database is not a filter.
+      search box and twelve chips at a time - showing every tag in the database is not a filter.
 - [x] `fade-in` had been referenced by `ConfirmDialog` since it was written and **never defined**, so
       that animation had never once played.
 - [x] The sort control was a native `<select>`, whose option list no CSS can reach. Replaced by
       `Dropdown.tsx`, keyboard support included.
-- [x] "Disconnect" renamed — next to a header with a logout button, it read as signing out.
+- [x] "Disconnect" renamed - next to a header with a logout button, it read as signing out.

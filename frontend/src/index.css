@@ -3,22 +3,22 @@
 
 /*
  * Palette. The product is named after green tea, so the structural colour is a
- * muted tea green rather than a stock SaaS blue. Exactly one accent — rose — and
+ * muted tea green rather than a stock SaaS blue. Exactly one accent - rose - and
  * it is spent only on the like/match action, the one emotionally loaded moment
  * in the app. Everything else stays quiet.
  */
 @theme {
   --color-ink: #1c2321; /* charcoal with a green undertone, never pure black */
-  --color-stone: #67756a; /* secondary text, 4.54:1 on paper — WCAG AA */
+  --color-stone: #67756a; /* secondary text, 4.54:1 on paper - WCAG AA */
   --color-paper: #f6f8f3; /* page ground */
   --color-surface: #ffffff;
   --color-line: #dfe5da; /* hairlines and borders */
 
-  --color-matcha: #587b3c; /* brand: nav active, primary buttons, focus — 4.55:1 on paper */
+  --color-matcha: #587b3c; /* brand: nav active, primary buttons, focus - 4.55:1 on paper */
   --color-matcha-deep: #37502a; /* hover, headings */
   --color-matcha-soft: #eaf0e3; /* tinted fills */
 
-  --color-rose: #b54466; /* the single accent: likes and matches only — 4.55:1 on rose-soft */
+  --color-rose: #b54466; /* the single accent: likes and matches only - 4.55:1 on rose-soft */
   --color-rose-soft: #fbeaf0;
 
   --font-display: 'Fraunces', Georgia, serif;

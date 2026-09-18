@@ -34,7 +34,7 @@ export function unlikeUser(userId: number): Promise<MessageResponse> {
  * Blocks a user: hides them from browsing and deletes the likes in both
  * directions, so any existing match is destroyed.
  *
- * Unblocking restores visibility but NOT the deleted likes — the match is gone
+ * Unblocking restores visibility but NOT the deleted likes - the match is gone
  * for good. Worth confirming with the user before blocking a connection.
  */
 export function blockUser(userId: number): Promise<MessageResponse> {

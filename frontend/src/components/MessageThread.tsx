@@ -1,7 +1,7 @@
 /**
  * One conversation.
  *
- * Sending is WebSocket-only — the backend has no REST endpoint for it. The server
+ * Sending is WebSocket-only - the backend has no REST endpoint for it. The server
  * saves the message and then echoes it back to the sender as well as delivering
  * it to the recipient, which is what makes the reconciliation below necessary: a
  * message typed here would otherwise appear twice, once optimistically and once
@@ -156,7 +156,7 @@ export function MessageThread({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // Enter sends, Shift+Enter makes a new line — the convention everywhere.
+    // Enter sends, Shift+Enter makes a new line - the convention everywhere.
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       handleSubmit(event as unknown as FormEvent);
@@ -191,7 +191,7 @@ export function MessageThread({
             <p className="truncate text-xs text-stone">
               {/* The conversation list carries no last-seen value, so when we are
                   told nothing we say "Offline" rather than claiming they have
-                  never been online — those are different statements. */}
+                  never been online - those are different statements. */}
               {isOnline ? 'Online now' : matchLastSeen ? formatLastSeen(matchLastSeen) : 'Offline'}
             </p>
           </div>

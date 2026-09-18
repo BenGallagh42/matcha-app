@@ -2,7 +2,7 @@
  * Last line of defence for rendering crashes.
  *
  * Without this, one component throwing during render unmounts the entire React
- * tree and the user is left staring at a blank white page — which is exactly the
+ * tree and the user is left staring at a blank white page - which is exactly the
  * "unhandled error" the subject forbids.
  *
  * Must be a class: React has no hook equivalent of componentDidCatch.

@@ -1,7 +1,7 @@
 /**
  * Client-side mirror of the backend's validation rules.
  *
- * This is a convenience, not a security boundary — the server validates
+ * This is a convenience, not a security boundary - the server validates
  * everything again, and it is the server's answer that decides. The point is to
  * tell someone their username is too short before they wait on a round trip.
  *

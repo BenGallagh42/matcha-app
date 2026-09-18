@@ -5,7 +5,7 @@
  * carries the product's identity, the right does the work. On mobile the panel
  * compresses to a band so the form stays above the fold.
  *
- * The motif is the tea ceremony the product is named after — the bowl seen from
+ * The motif is the tea ceremony the product is named after - the bowl seen from
  * above and the radial tines of a bamboo whisk. It is geometry drawn from the
  * subject, not decoration borrowed from a template, and it is deliberately still:
  * this screen is seen often enough that motion here would read as delay.

@@ -1,8 +1,8 @@
 /**
  * Advanced search (subject IV.4).
  *
- * The criteria the subject names — an age range, a fame rating range, a location,
- * one or multiple interest tags — plus the same sorting the suggestion list has.
+ * The criteria the subject names - an age range, a fame rating range, a location,
+ * one or multiple interest tags - plus the same sorting the suggestion list has.
  *
  * "A location" is served here as a distance radius from where you are, since that
  * is what the backend offers: there is no way to search around a place you are
@@ -47,7 +47,7 @@ function filtersFromParams(params: URLSearchParams): BrowsingFilters {
     maxFame: number('maxFame'),
     maxDistance: number('maxDistance'),
     tags: tags ? tags.split(',').filter(Boolean) : undefined,
-    // Absent means "let the server rank by its own match score" — not distance.
+    // Absent means "let the server rank by its own match score" - not distance.
     sortBy: SORTS.includes(sortBy as CandidateSortBy) ? (sortBy as CandidateSortBy) : undefined,
     order: sortBy ? (params.get('order') === 'desc' ? 'desc' : ('asc' as SortOrder)) : undefined,
   };
@@ -71,7 +71,7 @@ function paramsFromFilters(filters: BrowsingFilters): URLSearchParams {
   return params;
 }
 
-/** Only the criteria count, not the sort — sorting nothing is not a search. */
+/** Only the criteria count, not the sort - sorting nothing is not a search. */
 function hasCriteria(filters: BrowsingFilters): boolean {
   return (
     filters.minAge !== undefined ||
@@ -224,7 +224,7 @@ export default function SearchPage() {
           <MagnifyingGlassIcon size={30} className="text-stone/60" aria-hidden="true" />
           <p className="mt-4 font-display text-xl text-ink">Nobody matches that</p>
           <p className="mt-2 max-w-sm text-sm text-stone">
-            Try a wider distance, a looser age range, or fewer interests — tags narrow results
+            Try a wider distance, a looser age range, or fewer interests - tags narrow results
             quickly.
           </p>
         </div>

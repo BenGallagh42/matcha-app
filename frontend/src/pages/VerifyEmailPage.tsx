@@ -2,7 +2,7 @@
  * Landing point for the link in the verification email.
  *
  * The backend mails `${CLIENT_URL}/verify-email?token=...`, so this route name is
- * fixed — renaming it breaks every link already sent.
+ * fixed - renaming it breaks every link already sent.
  */
 
 import { useEffect, useRef, useState } from 'react';

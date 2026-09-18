@@ -8,7 +8,7 @@
  * localStorage is readable by any script on the origin, so a successful XSS could
  * steal the token. The real defence is not shipping an XSS: React escapes
  * everything it renders and we never use dangerouslySetInnerHTML. The alternative,
- * an httpOnly cookie, is not available to us — the backend returns the JWT in the
+ * an httpOnly cookie, is not available to us - the backend returns the JWT in the
  * login response body rather than setting a cookie.
  */
 
@@ -36,6 +36,6 @@ export function clearToken(): void {
   try {
     window.localStorage.removeItem(TOKEN_KEY);
   } catch {
-    // Nothing to do — see setToken.
+    // Nothing to do - see setToken.
   }
 }

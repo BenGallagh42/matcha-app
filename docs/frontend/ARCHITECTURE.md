@@ -16,17 +16,17 @@ Every folder and every file, with what it is for.
 | `public/` | Served as-is. Holds `favicon.svg` |
 | `dist/` | Build output. Generated, never edited |
 
-## `src/` — the three entry files
+## `src/` - the three entry files
 
 | File | Role |
 | --- | --- |
 | `main.tsx` | Mounts React into `#root`, inside `StrictMode` |
 | `App.tsx` | The provider stack and every route. Also `ScrollToTop`, which resets the scroll on each navigation, and `UserProfileRoute`, which keys the profile page by id so it remounts per person |
-| `index.css` | Tailwind import, the `@theme` design tokens (colours, fonts), the two entrance keyframes and the `prefers-reduced-motion` rule. There is no `tailwind.config.js` — Tailwind 4 is configured in CSS |
+| `index.css` | Tailwind import, the `@theme` design tokens (colours, fonts), the two entrance keyframes and the `prefers-reduced-motion` rule. There is no `tailwind.config.js` - Tailwind 4 is configured in CSS |
 
 ---
 
-## `src/api/` — everything that talks to the backend
+## `src/api/` - everything that talks to the backend
 
 One module per backend area, all going through a single request function.
 
@@ -42,17 +42,17 @@ One module per backend area, all going through a single request function.
 | `notifications.api.ts` | The notification list and mark-all-read |
 | `tags.api.ts` | Every tag in use, for the suggestions in the tag field |
 
-## `src/context/` — state shared by the whole app
+## `src/context/` - state shared by the whole app
 
 Three providers, mounted above the router in `App.tsx`.
 
 | File | Role |
 | --- | --- |
-| `AuthContext.tsx` | Who is signed in. Three states — `loading`, `authenticated`, `anonymous` — so a refresh never flashes the login page. Also `isProfileComplete()`, which mirrors the server's rule exactly |
+| `AuthContext.tsx` | Who is signed in. Three states - `loading`, `authenticated`, `anonymous` - so a refresh never flashes the login page. Also `isProfileComplete()`, which mirrors the server's rule exactly |
 | `SocketContext.tsx` | The one WebSocket. Opens on login, closes on logout, reconnects with backoff, and never retries close codes 4001/4002 since those mean the token is dead. Tracks who is online and hands frames to whoever subscribed |
-| `NotificationsContext.tsx` | Two unread counts — notifications, and messages — because they come from different places and clear at different moments |
+| `NotificationsContext.tsx` | Two unread counts - notifications, and messages - because they come from different places and clear at different moments |
 
-## `src/pages/` — one file per route
+## `src/pages/` - one file per route
 
 | File | Route | Role |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Three providers, mounted above the router in `App.tsx`.
 | `ChatPage.tsx` | `/chat`, `/chat/:id` | Conversation list and thread. Two panes from `lg` up, one below |
 | `NotFoundPage.tsx` | `*` | 404, reachable signed in or out |
 
-## `src/components/` — shared UI
+## `src/components/` - shared UI
 
 **Layout and routing**
 
@@ -103,7 +103,7 @@ Three providers, mounted above the router in `App.tsx`.
 | `NotificationBell.tsx` | The bell, its badge, and the panel that drops out of it |
 | `ConfirmDialog.tsx` | Confirmation before anything irreversible. Native `<dialog>`, so the browser handles the focus trap |
 
-## `src/lib/` — pure helpers, no React
+## `src/lib/` - pure helpers, no React
 
 | File | Role |
 | --- | --- |

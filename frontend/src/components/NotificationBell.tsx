@@ -7,7 +7,7 @@
  *
  * Opening it marks everything read. The API only offers mark-all
  * (`PATCH /api/notifications/read`), with no per-notification endpoint, so
- * "opened it" is the only read signal available — and it is the usual behaviour
+ * "opened it" is the only read signal available - and it is the usual behaviour
  * anyway.
  */
 

@@ -4,13 +4,13 @@
  * The subject requires both of these to be visible **from any page**, which is
  * why they live above the router rather than on a page:
  *
- *   IV.6 — "users must be able to see, from any page, when they receive a new message"
- *   IV.7 — "users must be able to see, from any page, when they have unread notifications"
+ *   IV.6 - "users must be able to see, from any page, when they receive a new message"
+ *   IV.7 - "users must be able to see, from any page, when they have unread notifications"
  *
  * Two separate counts, because they come from different places. Notifications are
  * their own table; unread messages are the sum of `unreadCount` across
  * conversations. A message does raise a notification too, but the conversation
- * count is the one the Messages badge should follow — it clears when the thread
+ * count is the one the Messages badge should follow - it clears when the thread
  * is opened, which a notification does not.
  */
 

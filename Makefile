@@ -27,7 +27,7 @@ $(NAME): up-db db-schema up wait-api db-seed banner
 
 env:
 	@if [ ! -f .env ]; then \
-		echo "$(YELLOW)⚙️  No .env found — creating one from .env.example$(RESET)"; \
+		echo "$(YELLOW)⚙️  No .env found - creating one from .env.example$(RESET)"; \
 		cp .env.example .env; \
 		echo "$(GREEN)✅ .env created (set JWT_SECRET and the SMTP values before real use)$(RESET)"; \
 	else \

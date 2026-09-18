@@ -4,7 +4,7 @@ A dating web app built for the 42 school curriculum: users complete a profile, g
 matches ranked on location, shared interests and fame rating, and can chat once they have both
 liked each other.
 
-Everything is written from scratch — no ORM, no web framework beyond Express, no component library.
+Everything is written from scratch - no ORM, no web framework beyond Express, no component library.
 
 ## Tech stack
 
@@ -29,7 +29,7 @@ make            # build, start, load the schema and seed 500 profiles
 <http://localhost:3000>, and the API sits on `:5000`.
 
 A `.env` is created from `.env.example` on the first run. Change `JWT_SECRET` before any real
-deployment — the placeholder lets anyone forge a token for any account.
+deployment - the placeholder lets anyone forge a token for any account.
 
 ### On macOS
 
@@ -64,7 +64,7 @@ Seeded accounts all use the password `Password123!`, with emails of the form
 - Registration with email verification, login, password reset, logout from any page
 - Profile: gender, sexual orientation, biography, reusable interest tags, up to five photos with a
   chosen profile picture, GPS or manual location
-- Everything given at registration stays editable, the password included — changing it asks for the
+- Everything given at registration stays editable, the password included - changing it asks for the
   current one
 - Suggestions ranked on a composite score over distance, shared tags and fame rating
 - Advanced search and sorting on age, location, fame rating and tags
@@ -79,22 +79,22 @@ profiles, and the site must be usable on mobile with no console errors.
 
 ## Documentation
 
-- [docs/CHECKLIST.md](docs/CHECKLIST.md) — every manual browser test, grouped by feature
+- [docs/CHECKLIST.md](docs/CHECKLIST.md) - every manual browser test, grouped by feature
 
-**Backend** — [docs/backend/](docs/backend/)
+**Backend** - [docs/backend/](docs/backend/)
 
-- [BACKEND.md](docs/backend/BACKEND.md) — architecture and design decisions
-- [ENDPOINTS.md](docs/backend/ENDPOINTS.md) — the HTTP API
-- [MATCHING.md](docs/backend/MATCHING.md) — how suggestions are ranked, with
+- [BACKEND.md](docs/backend/BACKEND.md) - architecture and design decisions
+- [ENDPOINTS.md](docs/backend/ENDPOINTS.md) - the HTTP API
+- [MATCHING.md](docs/backend/MATCHING.md) - how suggestions are ranked, with
   [MatchScore.md](docs/backend/MatchScore.md), [FameRating.md](docs/backend/FameRating.md) and
   [HaversineFormula.md](docs/backend/HaversineFormula.md) for the individual algorithms
-- [DEVOPS.md](docs/backend/DEVOPS.md) — containers and tooling
+- [DEVOPS.md](docs/backend/DEVOPS.md) - containers and tooling
 
-**Frontend** — [docs/frontend/](docs/frontend/)
+**Frontend** - [docs/frontend/](docs/frontend/)
 
-- [FRONTEND.md](docs/frontend/FRONTEND.md) — architecture, state, routing, realtime
-- [ARCHITECTURE.md](docs/frontend/ARCHITECTURE.md) — every folder and file, and what each one is for
-- [DESIGN.md](docs/frontend/DESIGN.md) — design system, palette, accessibility
+- [FRONTEND.md](docs/frontend/FRONTEND.md) - architecture, state, routing, realtime
+- [ARCHITECTURE.md](docs/frontend/ARCHITECTURE.md) - every folder and file, and what each one is for
+- [DESIGN.md](docs/frontend/DESIGN.md) - design system, palette, accessibility
 
 ## Contributions
 

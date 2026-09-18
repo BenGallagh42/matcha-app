@@ -77,7 +77,7 @@ export class ApiError extends Error {
  * centrally, instead of every page discovering it separately.
  *
  * Lives here as a plain variable rather than an import so that client.ts never has
- * to know AuthContext exists — that would be a circular import.
+ * to know AuthContext exists - that would be a circular import.
  */
 let onUnauthorized: (() => void) | null = null;
 
@@ -157,7 +157,7 @@ function snippet(text: string, max = 200): string {
 
 /**
  * Turns whatever the server sent into a specific, actionable error.
- * Never produces a bare "request failed" — there is always a status meaning,
+ * Never produces a bare "request failed" - there is always a status meaning,
  * the request that caused it, and the raw body when it could not be parsed.
  */
 function extractError(
@@ -168,7 +168,7 @@ function extractError(
   hasBody: boolean
 ): ApiError {
   // An error status with a completely empty body is the signature of something in
-  // front of the backend answering for it — in development, Vite's proxy turns
+  // front of the backend answering for it - in development, Vite's proxy turns
   // "connection refused" into exactly this. The backend itself always sends JSON.
   if (!hasBody && status >= 500) {
     return new ApiError(
@@ -183,12 +183,12 @@ function extractError(
   if (payload && typeof payload === 'object') {
     const body = payload as { error?: unknown; errors?: unknown };
 
-    // Shape 1: { error: "message" } — the backend's own wording, already specific.
+    // Shape 1: { error: "message" } - the backend's own wording, already specific.
     if (typeof body.error === 'string' && body.error.trim()) {
       return new ApiError(body.error, status, request);
     }
 
-    // Shape 2: { errors: { field: "message" } } — register and login only.
+    // Shape 2: { errors: { field: "message" } } - register and login only.
     if (body.errors && typeof body.errors === 'object') {
       const fieldErrors: Record<string, string> = {};
       for (const [field, message] of Object.entries(body.errors as Record<string, unknown>)) {
@@ -198,7 +198,7 @@ function extractError(
       const entries = Object.entries(fieldErrors);
       if (entries.length > 0) {
         // Names every failing field rather than surfacing one and hiding the rest.
-        const summary = entries.map(([field, message]) => `${field} — ${message}`).join('; ');
+        const summary = entries.map(([field, message]) => `${field} - ${message}`).join('; ');
         return new ApiError(`Validation failed: ${summary}`, status, request, fieldErrors);
       }
     }
@@ -254,7 +254,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       payload = JSON.parse(text);
     } catch {
       // Not JSON: usually a proxy error page or an HTML stack trace. Keep a
-      // snippet of it — that snippet is normally what identifies the real cause.
+      // snippet of it - that snippet is normally what identifies the real cause.
       throw new ApiError(
         response.ok
           ? 'The server replied successfully but the body was not valid JSON.'
@@ -272,7 +272,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     // or the account was invalidated. Log out once, centrally.
     //
     // This stays a blanket rule on purpose. Anything that refuses a valid session
-    // for its own reasons answers 403, never 401 — including the password change,
+    // for its own reasons answers 403, never 401 - including the password change,
     // where a wrong current password is a typo in a form and not a dead token.
     // Only /api/auth/* is excluded, because login answers 401 for bad credentials
     // and a failed sign-in must not wipe a session that is already open.

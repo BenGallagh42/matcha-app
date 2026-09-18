@@ -121,7 +121,7 @@ export default function RegisterPage() {
         <h1 className="mt-5 font-display text-3xl font-medium text-ink">Confirm your email</h1>
         <p className="mt-3 text-sm text-stone">
           We sent a link to <span className="font-medium text-ink">{registeredEmail}</span>. Open it
-          to activate your account — you cannot sign in until you do.
+          to activate your account - you cannot sign in until you do.
         </p>
         <p className="mt-3 text-sm text-stone">
           Nothing arrived after a few minutes? Check your spam folder.

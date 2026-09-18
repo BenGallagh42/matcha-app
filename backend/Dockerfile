@@ -12,7 +12,7 @@ COPY package*.json ./
 COPY shared/ ./shared/
 COPY backend/package*.json ./backend/
 
-# Workspaces hoist dependencies to /app/node_modules — one level above the
+# Workspaces hoist dependencies to /app/node_modules - one level above the
 # ./backend:/app/backend bind mount in docker-compose.yml, so the mount cannot
 # hide them. That is why this service needs no anonymous node_modules volume.
 WORKDIR /app/backend

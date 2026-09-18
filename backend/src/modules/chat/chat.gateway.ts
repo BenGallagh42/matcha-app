@@ -27,7 +27,7 @@ export class ChatGateway {
   private wss: WebSocketServer;
   private clients: Map<number, Set<AuthenticatedSocket>> = new Map();
   /**
-   * Timestamps only — no message content. Per account, this answers "how many
+   * Timestamps only - no message content. Per account, this answers "how many
    * messages in the last few seconds" for the rate limit below.
    */
   private recentSendTimestamps: Map<number, number[]> = new Map();

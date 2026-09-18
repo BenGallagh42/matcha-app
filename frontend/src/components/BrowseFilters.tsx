@@ -1,7 +1,7 @@
 /**
  * Sorting and filtering controls.
  *
- * Sort applies immediately — it is one choice and the result is obvious. The
+ * Sort applies immediately - it is one choice and the result is obvious. The
  * ranges sit behind a disclosure with an explicit Apply, because half-typed
  * numbers should not each trigger a request.
  *
@@ -20,7 +20,7 @@ const flip = (order: SortOrder): SortOrder => (order === 'asc' ? 'desc' : 'asc')
 /**
  * Each label states a direction, so the direction has to travel with it.
  * "Most in common" sorted ascending would put people who share nothing at the
- * top — the label would be lying. Choosing a sort therefore also sets its
+ * top - the label would be lying. Choosing a sort therefore also sets its
  * natural order, and the reverse toggle flips that.
  */
 const SORT_OPTIONS: ReadonlyArray<{
@@ -31,7 +31,7 @@ const SORT_OPTIONS: ReadonlyArray<{
   naturalOrder: SortOrder;
 }> = [
   // 'best' is not a server sort. It means "send no sortBy at all", which is what
-  // makes the backend fall back to its own relevance score — 45% distance,
+  // makes the backend fall back to its own relevance score - 45% distance,
   // 35% shared tags, 20% fame. Passing sortBy=distance instead, as this did
   // before, silently overrode that ranking on every request.
   { value: 'best', label: 'Best match', reversedLabel: 'Worst match', naturalOrder: 'desc' },
@@ -384,7 +384,7 @@ function RangePair({
           className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink"
         />
         <span aria-hidden="true" className="text-stone">
-          –
+          -
         </span>
         <label htmlFor={maxId} className="sr-only">{`Maximum ${legend.toLowerCase()}`}</label>
         <input

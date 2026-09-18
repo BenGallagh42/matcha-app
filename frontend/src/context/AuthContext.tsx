@@ -30,7 +30,7 @@ interface AuthContextValue {
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
-  /** Re-fetches the profile — call after editing it so the header updates. */
+  /** Re-fetches the profile - call after editing it so the header updates. */
   refreshUser: () => Promise<void>;
 }
 
@@ -39,7 +39,7 @@ interface AuthContextValue {
  * disagree, the user gets sent to the browse page and receives a 400 they can do
  * nothing about.
  *
- * Note birthdate is NOT part of it — the backend doesn't require it either, even
+ * Note birthdate is NOT part of it - the backend doesn't require it either, even
  * though age filtering needs it.
  */
 export function isProfileComplete(profile: OwnProfile | null): boolean {
@@ -88,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch((err: unknown) => {
-        // Cleanup abort, not a failure — React 18 StrictMode runs this effect
+        // Cleanup abort, not a failure - React 18 StrictMode runs this effect
         // twice in development and aborts the first run.
         if (err instanceof DOMException && err.name === 'AbortError') return;
 
@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(profile);
       setStatus('authenticated');
     } catch (err) {
-      // Authenticated but the profile fetch failed — don't leave a half-open
+      // Authenticated but the profile fetch failed - don't leave a half-open
       // session behind.
       clearToken();
       setUser(null);

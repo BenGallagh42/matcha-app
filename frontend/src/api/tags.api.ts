@@ -6,7 +6,7 @@ import type { Tag } from '@/types/ui.types';
 /**
  * Every tag anyone has used, alphabetical.
  *
- * Only the names are of interest here — the ids matter to the backend's join, not
+ * Only the names are of interest here - the ids matter to the backend's join, not
  * to a suggestion list.
  */
 export function getTags(signal?: AbortSignal): Promise<string[]> {

@@ -21,7 +21,7 @@ interface FieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** Validation runs on blur, not on every keystroke — correcting someone mid-word is hostile. */
+  /** Validation runs on blur, not on every keystroke - correcting someone mid-word is hostile. */
   onBlur?: () => void;
   type?: InputHTMLAttributes<HTMLInputElement>['type'];
   autoComplete?: string;
@@ -267,7 +267,7 @@ export function PasswordChecklist({ password }: { password: string }) {
             </span>
             {/* Never colour alone: the wording states whether the rule is met. */}
             <span className={met ? 'text-stone' : 'text-ink'}>{rule.label}</span>
-            <span className="sr-only">{met ? ' — met' : ' — not met yet'}</span>
+            <span className="sr-only">{met ? ' - met' : ' - not met yet'}</span>
           </li>
         );
       })}

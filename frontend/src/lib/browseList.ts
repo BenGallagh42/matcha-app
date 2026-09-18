@@ -2,7 +2,7 @@
  * The list of profiles you are currently walking through.
  *
  * The profile page only knows the id in its URL, so on its own it cannot offer
- * "next" or "previous" — it has no idea which list you arrived from, in which
+ * "next" or "previous" - it has no idea which list you arrived from, in which
  * order, under which filters. Browse and search record the ids they are showing,
  * and the profile page reads them back.
  *

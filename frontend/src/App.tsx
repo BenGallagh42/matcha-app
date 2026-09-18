@@ -40,8 +40,8 @@ function ScrollToTop() {
 
 /**
  * Remounted per profile. The arrows change only the URL param, so without a key
- * the page keeps its per-profile state — a like just sent, its notice, the block
- * flag — and shows it on the next person.
+ * the page keeps its per-profile state - a like just sent, its notice, the block
+ * flag - and shows it on the next person.
  */
 function UserProfileRoute() {
   const { userId } = useParams<{ userId: string }>();
@@ -96,7 +96,7 @@ export default function App() {
               <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-              {/* Signed in, but the profile is allowed to be incomplete here —
+              {/* Signed in, but the profile is allowed to be incomplete here -
                   otherwise the setup page would redirect to itself forever. */}
               <Route element={<ProtectedRoute requireCompleteProfile={false} />}>
                 <Route

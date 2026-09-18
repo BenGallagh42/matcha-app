@@ -8,8 +8,8 @@
  *   - /api/chat/*      mixes both: conversations are camelCase, messages are snake_case.
  *
  * Rather than leak that into every component, this file declares two layers:
- *   - `Wire*` types  — exactly what arrives on the network, warts and all.
- *   - plain types    — the normalised shape the app actually uses: camelCase, real
+ *   - `Wire*` types  - exactly what arrives on the network, warts and all.
+ *   - plain types    - the normalised shape the app actually uses: camelCase, real
  *                      numbers, ISO date strings.
  *
  * The mapping between them lives in the matching src/api/*.api.ts module, so the
@@ -30,7 +30,7 @@ export type Gender = 'male' | 'female' | 'other';
 export type SexualPreference = 'male' | 'female' | 'bisexual';
 
 /**
- * The five notification types createNotification() is ever called with — one per
+ * The five notification types createNotification() is ever called with - one per
  * event the subject requires. 'message' is raised by the WebSocket gateway when a
  * direct message is delivered, the other four by the interactions service.
  */
@@ -97,7 +97,7 @@ export interface Picture {
 export interface Profile {
   userId: number;
   username: string;
-  /** Only present on your own profile — the server withholds other people's. */
+  /** Only present on your own profile - the server withholds other people's. */
   email?: string;
   firstName: string;
   lastName: string;
@@ -191,7 +191,7 @@ export interface Tag {
  * Browsing & search
  * ------------------------------------------------------------------ */
 
-/** Raw row from /api/browsing/candidates and /search — snake_case, unparsed numerics. */
+/** Raw row from /api/browsing/candidates and /search - snake_case, unparsed numerics. */
 export interface WireBrowsingCandidate {
   id: number;
   username: string;
@@ -226,7 +226,7 @@ export interface BrowsingCandidate {
   biography: string;
   fameRating: number;
   birthdate: string | null;
-  /** Null when the user has no birthdate set — display a fallback, don't assume a number. */
+  /** Null when the user has no birthdate set - display a fallback, don't assume a number. */
   age: number | null;
   avatarUrl: string | null;
   tags: string[];
@@ -247,7 +247,7 @@ export interface BrowsingFilters {
   maxFame?: number;
   /** Kilometres. Backend defaults to 1000 when omitted. */
   maxDistance?: number;
-  /** Search only — ignored by /candidates. */
+  /** Search only - ignored by /candidates. */
   tags?: string[];
   sortBy?: CandidateSortBy;
   order?: SortOrder;
@@ -288,7 +288,7 @@ export interface ReportResponse {
  * Chat
  * ------------------------------------------------------------------ */
 
-/** Raw message row — snake_case. Note `is_read` is absent on WebSocket frames. */
+/** Raw message row - snake_case. Note `is_read` is absent on WebSocket frames. */
 export interface WireMessage {
   id: number;
   sender_id: number;
@@ -325,7 +325,7 @@ export interface ConversationSummary {
  * Notifications
  * ------------------------------------------------------------------ */
 
-/** Raw notification row — snake_case. */
+/** Raw notification row - snake_case. */
 export interface WireNotification {
   id: number;
   user_id: number;
@@ -361,8 +361,8 @@ export interface ChatMessageFrame {
 export type ClientFrame = ChatMessageFrame;
 
 /**
- * Frames the server sends. The naming is inconsistent — `chat_message` and
- * `user_status` are snake_case, the notification frame is colon-style — but that
+ * Frames the server sends. The naming is inconsistent - `chat_message` and
+ * `user_status` are snake_case, the notification frame is colon-style - but that
  * is what the gateway emits, so it is matched exactly.
  */
 export type ServerFrame =

@@ -1,7 +1,7 @@
 /**
  * One suggested profile.
  *
- * The photo is the card — no white container, no border, no drop shadow. In a
+ * The photo is the card - no white container, no border, no drop shadow. In a
  * dating app the face is the content, so wrapping it in chrome would only push
  * it smaller. Information sits on a scrim over the bottom of the image.
  *
@@ -81,7 +81,7 @@ export function CandidateCard({ candidate, myTags, isOnline }: CandidateCardProp
                     ].join(' ')}
                   >
                     {tag}
-                    {/* Colour is not the only signal — screen readers get the word too. */}
+                    {/* Colour is not the only signal - screen readers get the word too. */}
                     {isShared && <span className="sr-only"> (you share this)</span>}
                   </li>
                 );

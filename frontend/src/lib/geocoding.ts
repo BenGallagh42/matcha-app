@@ -2,7 +2,7 @@
  * Turning coordinates into place names and back.
  *
  * The backend stores latitude, longitude and locationName exactly as given, so
- * this is entirely the frontend's job — the browser already holds the GPS fix.
+ * this is entirely the frontend's job - the browser already holds the GPS fix.
  *
  * Three routes to a location, in order of preference:
  *   1. GPS, with the name looked up for display
@@ -60,7 +60,7 @@ async function fetchWithTimeout(url: string): Promise<Response> {
 /**
  * How much precision leaves the browser for a third party.
  *
- * Three decimals is about 110 metres — enough to name a neighbourhood, which is
+ * Three decimals is about 110 metres - enough to name a neighbourhood, which is
  * all this lookup is for, and all the subject asks for. The user consented to
  * *this app* knowing where they are; that is not consent for their exact position
  * to reach OpenStreetMap, so it is rounded before it goes anywhere external.
@@ -80,7 +80,7 @@ const coarsen = (value: number): number =>
 export async function reverseGeocode(latitude: number, longitude: number): Promise<string | null> {
   try {
     // zoom=14 asks for roughly neighbourhood granularity, which is the level the
-    // subject wants — not a street address. The coordinates are coarsened first,
+    // subject wants - not a street address. The coordinates are coarsened first,
     // so the request cannot identify a building even if it is logged.
     const response = await fetchWithTimeout(
       `${NOMINATIM}/reverse?format=jsonv2&zoom=14&lat=${coarsen(latitude)}&lon=${coarsen(longitude)}`
@@ -116,7 +116,7 @@ export async function reverseGeocode(latitude: number, longitude: number): Promi
  * Free-text place search for the manual path.
  *
  * Throws on failure rather than returning an empty list, so the caller can tell
- * "no such place" apart from "the lookup service is unreachable" — they need
+ * "no such place" apart from "the lookup service is unreachable" - they need
  * different messages, and only one of them means fall back to the built-in list.
  */
 export async function searchPlaces(query: string): Promise<Place[]> {
@@ -159,7 +159,7 @@ export interface GeolocationFailure {
 /**
  * Asks the browser for the device position.
  *
- * The permission prompt is the consent the subject requires — we never ask for a
+ * The permission prompt is the consent the subject requires - we never ask for a
  * position without the browser showing it.
  */
 export function requestBrowserLocation(): Promise<

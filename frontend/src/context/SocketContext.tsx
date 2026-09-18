@@ -25,7 +25,7 @@ interface SocketContextValue {
   onlineUserIds: ReadonlySet<number>;
   /** Returns false if the socket isn't open, so the caller can react instead of losing the message. */
   sendChatMessage: (recipientId: number, content: string) => boolean;
-  /** Registers a frame handler. Returns the unsubscribe function — call it on unmount. */
+  /** Registers a frame handler. Returns the unsubscribe function - call it on unmount. */
   subscribe: (listener: FrameListener) => () => void;
 }
 
@@ -38,7 +38,7 @@ const RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 15000];
 
 /**
  * Validates an incoming frame before the app trusts it. A malformed or unknown
- * frame must never crash the socket — it is reported and skipped.
+ * frame must never crash the socket - it is reported and skipped.
  */
 function parseFrame(raw: string): { frame: ServerFrame } | { error: string } {
   let payload: unknown;
@@ -70,7 +70,7 @@ function parseFrame(raw: string): { frame: ServerFrame } | { error: string } {
  * it, and wss: is used automatically wherever the page is served over https.
  *
  * The token travels in the query string because that is what the gateway reads.
- * Query strings can end up in proxy logs — worth knowing, but not something the
+ * Query strings can end up in proxy logs - worth knowing, but not something the
  * frontend can change unilaterally.
  */
 function buildSocketUrl(token: string): string {
@@ -202,7 +202,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           setError(`The server rejected a live action: ${frame.message}`);
         }
 
-        // Everything else is page-specific — hand it to whoever subscribed.
+        // Everything else is page-specific - hand it to whoever subscribed.
         for (const listener of listenersRef.current) {
           try {
             listener(frame);
@@ -292,8 +292,8 @@ export function useSocket(): SocketContextValue {
 /**
  * Subscribes to one frame type and cleans up automatically.
  *
- * The handler is kept in a ref so that passing an inline arrow function — which
- * is a new function on every render — does not resubscribe on every render.
+ * The handler is kept in a ref so that passing an inline arrow function - which
+ * is a new function on every render - does not resubscribe on every render.
  */
 export function useSocketFrame<T extends ServerFrame['type']>(
   type: T,

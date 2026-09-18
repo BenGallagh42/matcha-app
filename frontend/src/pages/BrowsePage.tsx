@@ -41,7 +41,7 @@ function filtersFromParams(params: URLSearchParams): BrowsingFilters {
     maxFame: number('maxFame'),
     maxDistance: number('maxDistance'),
     tags: tags ? tags.split(',').filter(Boolean) : undefined,
-    // Absent means "let the server rank by its own match score" — not distance.
+    // Absent means "let the server rank by its own match score" - not distance.
     sortBy: SORTS.includes(sortBy as CandidateSortBy) ? (sortBy as CandidateSortBy) : undefined,
     order: sortBy ? (order === 'desc' ? 'desc' : ('asc' as SortOrder)) : undefined,
   };
@@ -100,7 +100,7 @@ export default function BrowsePage() {
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
 
-        // An incomplete profile is not an error the user can act on here — the
+        // An incomplete profile is not an error the user can act on here - the
         // backend refuses candidates until setup is done, so send them there.
         if (err instanceof ApiError && err.message.startsWith('Profile incomplete')) {
           navigate('/profile/setup', { replace: true });

@@ -1,7 +1,7 @@
 /**
  * Turning timestamps into something a person reads without thinking.
  *
- * Everything the API sends is an ISO string, never a Date — JSON has no date
+ * Everything the API sends is an ISO string, never a Date - JSON has no date
  * type, so a Date always arrives as text.
  */
 
@@ -13,12 +13,12 @@ const DAY_MS = 86_400_000;
  * Message rows come back as proper ISO ("2026-09-12T12:37:50.523Z") because the
  * pg driver hands the route a Date and JSON.stringify serialises it. But the
  * conversation list casts with `created_at::text`, which yields Postgres's own
- * shape — "2026-09-12 12:37:50.523296", with a space instead of the T and no
+ * shape - "2026-09-12 12:37:50.523296", with a space instead of the T and no
  * timezone at all.
  *
  * Browsers read a bare timestamp like that as *local* time. The database stores
  * UTC, so on a machine at UTC+7 a conversation would be stamped seven hours off.
- * Both routes send ISO now, so this normalisation is a no-op — kept as a guard
+ * Both routes send ISO now, so this normalisation is a no-op - kept as a guard
  * against the bare form coming back.
  */
 function parse(value: string | null): Date | null {
@@ -41,7 +41,7 @@ function isSameDay(a: Date, b: Date): boolean {
 }
 
 /**
- * Time against a message bubble. Just the clock — the day is carried by the
+ * Time against a message bubble. Just the clock - the day is carried by the
  * divider above it, so repeating the date on every message is noise.
  */
 export function formatMessageTime(iso: string): string {
@@ -87,7 +87,7 @@ export function formatConversationTime(iso: string | null): string {
 /**
  * "Last seen" in words.
  *
- * Exact timestamps are noise here — nobody needs to know somebody was online at
+ * Exact timestamps are noise here - nobody needs to know somebody was online at
  * 14:32. Anything older than a week falls back to a date, because "23 days ago"
  * stops being easier to read than the date itself.
  */

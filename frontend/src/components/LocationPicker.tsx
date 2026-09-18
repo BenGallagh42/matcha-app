@@ -3,7 +3,7 @@
  *
  * The subject requires GPS at neighbourhood level with explicit consent, and a
  * manual fallback when the user refuses. Distance is one of the three ranking
- * criteria, so a profile without coordinates cannot be matched at all — which
+ * criteria, so a profile without coordinates cannot be matched at all - which
  * means there has to be a path to coordinates that always works, even with no
  * network. That is what the built-in list is for.
  */
@@ -54,7 +54,7 @@ export function LocationPicker({ value, onChange, error }: LocationPickerProps) 
     }
 
     const { latitude, longitude } = outcome;
-    // A failed name lookup is cosmetic — the coordinates are what matter, so we
+    // A failed name lookup is cosmetic - the coordinates are what matter, so we
     // save either way rather than blocking on it.
     const name = await reverseGeocode(latitude, longitude);
 
@@ -89,7 +89,7 @@ export function LocationPicker({ value, onChange, error }: LocationPickerProps) 
         setNotice(`No place matched "${trimmed}". Try a city name.`);
       }
     } catch {
-      // Distinguishes "no such place" from "the lookup service is unreachable" —
+      // Distinguishes "no such place" from "the lookup service is unreachable" -
       // only the second one means fall back to the built-in list.
       const offline = searchFallbackPlaces(trimmed);
       setUsingFallback(true);

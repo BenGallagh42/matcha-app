@@ -5,7 +5,7 @@
  * fame rating, who has viewed your profile, and who has liked you.
  *
  * Editing lives on /profile/setup, which retitles itself once the profile is
- * complete — one form rather than two that drift apart.
+ * complete - one form rather than two that drift apart.
  */
 
 import { useEffect, useRef, useState } from 'react';

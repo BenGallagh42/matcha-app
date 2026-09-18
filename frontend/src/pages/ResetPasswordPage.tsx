@@ -2,7 +2,7 @@
  * Landing point for the link in the password reset email.
  *
  * The backend mails `${CLIENT_URL}/reset-password?token=...`, so this route name
- * is fixed — renaming it breaks every link already sent.
+ * is fixed - renaming it breaks every link already sent.
  */
 
 import { useState } from 'react';
@@ -48,7 +48,7 @@ export default function ResetPasswordPage() {
       setDone(true);
     } catch (err) {
       // Covers an expired token, an already-used token, and the server's list of
-      // common passwords — each of which has its own wording worth showing.
+      // common passwords - each of which has its own wording worth showing.
       if (err instanceof ApiError && err.fieldErrors?.newPassword) {
         setPasswordError(err.fieldErrors.newPassword);
       } else if (err instanceof Error) {
@@ -71,7 +71,7 @@ export default function ResetPasswordPage() {
         <h1 className="mt-5 font-display text-3xl font-medium text-ink">This link is incomplete</h1>
         <p className="mt-3 text-sm text-stone">
           The address is missing its reset token, so there is nothing to reset. Links can get cut
-          short when an email client wraps them — try copying the whole link, or request a new one.
+          short when an email client wraps them - try copying the whole link, or request a new one.
         </p>
         <Link
           to="/forgot-password"

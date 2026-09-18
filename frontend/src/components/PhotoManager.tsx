@@ -5,7 +5,7 @@
  * uploads go to their own endpoint, and holding files in memory until a final
  * submit would mean a failed save loses them all.
  *
- * The limits mirrored here — five photos, JPEG/PNG/WebP, 5 MB — are enforced by
+ * The limits mirrored here - five photos, JPEG/PNG/WebP, 5 MB - are enforced by
  * multer server-side. Checking them first means the user gets a specific
  * explanation instead of a rejected request.
  */
@@ -123,7 +123,7 @@ export function PhotoManager({ pictures, onChanged }: PhotoManagerProps) {
       </div>
 
       <p className="text-xs text-stone">
-        JPEG, PNG or WebP, up to 5 MB each. Your profile picture is the one people see first — and
+        JPEG, PNG or WebP, up to 5 MB each. Your profile picture is the one people see first - and
         you cannot like anyone until you have one.
       </p>
 

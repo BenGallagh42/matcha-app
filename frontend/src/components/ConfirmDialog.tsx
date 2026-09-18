@@ -7,7 +7,7 @@
  *
  * It scales in from 0.95 rather than from 0, because nothing in the real world
  * appears out of nothing, and it stays centred rather than growing from the
- * trigger — a modal is not anchored to the button that opened it.
+ * trigger - a modal is not anchored to the button that opened it.
  */
 
 import { useEffect, useRef } from 'react';

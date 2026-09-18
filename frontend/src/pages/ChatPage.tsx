@@ -1,7 +1,7 @@
 /**
  * Messaging. Serves both /chat and /chat/:userId.
  *
- * Two panes side by side from lg up, one at a time below it — the usual
+ * Two panes side by side from lg up, one at a time below it - the usual
  * messaging shape, and it stops the list leaving an empty half-screen on desktop.
  *
  * Note this page never calls getProfileById: fetching a profile records a visit,
@@ -88,7 +88,7 @@ export default function ChatPage() {
   }, [activeId, loadConversations]);
 
   // A message arriving for a conversation we are not looking at still changes the
-  // list — its preview and unread count both move.
+  // list - its preview and unread count both move.
   //
   // One we *are* looking at needs the opposite treatment. The server only marks a
   // thread read while serving its history, so a message delivered over the socket

@@ -1,7 +1,7 @@
 # Frontend
 
 Revision notes for the defence. Every section answers a question an evaluator can reasonably ask,
-and explains *why* the choice was made — that is what gets marked, not the syntax.
+and explains *why* the choice was made - that is what gets marked, not the syntax.
 
 ---
 
@@ -24,7 +24,7 @@ main.tsx            mounts React in StrictMode
 crash from anything below. `BrowserRouter` comes next because the route guards need to read and
 change the URL. `AuthProvider` precedes `SocketProvider` because the socket cannot open until we
 know who the user is. `SocketProvider` sits **above** `Routes`, so the connection survives
-navigation — a socket owned by the chat page would die the moment you left it, and the subject
+navigation - a socket owned by the chat page would die the moment you left it, and the subject
 requires messages and notifications to arrive from **any** page.
 
 ## Tech stack
@@ -47,8 +47,8 @@ Every request goes through one function in [`api/client.ts`](../../frontend/src/
 prefixes the base URL, builds the query string, attaches the JWT, and turns **two different error
 shapes** into one `ApiError`:
 
-- `{ error: "message" }` — almost every endpoint
-- `{ errors: { field: "message" } }` — register and login only
+- `{ error: "message" }` - almost every endpoint
+- `{ errors: { field: "message" } }` - register and login only
 
 `ApiError` carries `status`, `request` (e.g. `"POST /api/auth/login"`), `fieldErrors` and `details`.
 That is why no screen ever shows "something went wrong": the message always names what failed.
@@ -59,7 +59,7 @@ answers 401 for a wrong password and a failed login must not destroy an existing
 
 **Why that rule has no other exception.** It is a blanket rule on purpose: any endpoint that refuses
 a *valid* session for its own reasons answers **403**, not 401. The password change is the case that
-proves it — a wrong current password is a typo in a form, not a dead token, so it returns 403 and
+proves it - a wrong current password is a typo in a form, not a dead token, so it returns 403 and
 the user stays signed in. Fixing that in the client with a list of excused paths would have been a
 patch over a server that used the wrong status.
 
@@ -70,7 +70,7 @@ header by hand breaks photo uploads.
 
 | Context | Holds | Key detail |
 | --- | --- | --- |
-| `AuthContext` | session, current user | Three states — `loading`, `authenticated`, `anonymous` |
+| `AuthContext` | session, current user | Three states - `loading`, `authenticated`, `anonymous` |
 | `SocketContext` | one WebSocket, who is online | Reconnects with backoff; no retry on close 4001/4002 |
 | `NotificationsContext` | unread notifications, unread messages | Two separate counts, from two sources |
 
@@ -83,7 +83,7 @@ Throwing away a valid token over a temporary outage would log the user out for n
 
 **Why two unread counts.** Notifications are their own table. Unread messages are the sum of
 `unreadCount` across conversations. A message raises both, but only the conversation count clears
-when you open the thread — which is the behaviour the Messages badge should follow.
+when you open the thread - which is the behaviour the Messages badge should follow.
 
 ## Routing and guards
 
@@ -95,7 +95,7 @@ Three questions, in order, in [`ProtectedRoute`](../../frontend/src/components/P
 
 Step 3 exists because the backend refuses to serve candidates until gender, orientation, biography,
 coordinates and an avatar all exist. `isProfileComplete()` in `AuthContext` mirrors the server's
-rule exactly — if the two disagreed, the user would be sent to a page that answers 400.
+rule exactly - if the two disagreed, the user would be sent to a page that answers 400.
 
 `/profile/setup` is guarded with `requireCompleteProfile={false}`, otherwise it would redirect to
 itself forever. `/verify-email` and `/reset-password` are reachable signed in **or** out, because
@@ -104,22 +104,22 @@ they are opened from an email.
 ## Realtime
 
 One socket, opened when authenticated, closed on logout. Frames are validated before the app trusts
-them — an unknown or malformed frame is reported and skipped, never allowed to crash the connection.
+them - an unknown or malformed frame is reported and skipped, never allowed to crash the connection.
 
-- `chat_message` — a message, in either direction
-- `notification:received` — any of the five notification types
-- `user_status` — someone connected or disconnected
-- `error` — the server refused a live action
+- `chat_message` - a message, in either direction
+- `notification:received` - any of the five notification types
+- `user_status` - someone connected or disconnected
+- `error` - the server refused a live action
 
 **Reconnection:** backoff `1s, 2s, 4s, 8s, 15s`. Close codes **4001** (token missing) and **4002**
-(token invalid) are permanent, so those log out instead of retrying — retrying would loop forever on
+(token invalid) are permanent, so those log out instead of retrying - retrying would loop forever on
 a token that will never be accepted.
 
 **Presence is a snapshot plus a stream.** `user_status` only announces a *change*, so a browser that
 connects after someone else is already online would never hear about them and would show them
 offline forever. On connect the server now replays one `user_status` per person currently online.
-Same frame type, so the client needed no change: every surface that shows a dot — profile, chat
-header, conversation list — became correct at once.
+Same frame type, so the client needed no change: every surface that shows a dot - profile, chat
+header, conversation list - became correct at once.
 
 **A refused message says why and for how long.** The chat is rate-limited server-side. The refusal
 arrives as an `error` frame carrying `code: 'rate_limited'` and `retryAfterMs`, which is what makes a
@@ -139,7 +139,7 @@ so without this the badge would keep counting a message plainly on screen.
 | Extended profile, 5 photos, tags, GPS | `ProfileSetupPage` + `PhotoManager`, `TagInput`, `LocationPicker` |
 | Change anything given at registration, password included | `ProfileSetupPage` + `PasswordChange` |
 | Fame rating, who viewed, who liked | `MyProfilePage` |
-| Suggestions ranked on three criteria | `BrowsePage` — sorting is a user override on top of the server's score |
+| Suggestions ranked on three criteria | `BrowsePage` - sorting is a user override on top of the server's score |
 | Advanced search | `SearchPage` |
 | Like / unlike / block / report | `UserProfilePage` |
 | Realtime chat | `ChatPage` + `MessageThread` |
@@ -153,11 +153,11 @@ single-field sort. So "Best match" deliberately sends nothing and lets the serve
 
 **Why the password change is its own `<form>`.** It posts to its own endpoint and asks for the
 current password. Nested inside the profile form it would be submitted by the profile's Save button,
-so an unrelated edit could change the password — and a password field cannot be edited by accident.
+so an unrelated edit could change the password - and a password field cannot be edited by accident.
 
 **Why the sort control is not a `<select>`.** A native option list is drawn by the operating system
 and takes no CSS at all, which is why it looked nothing like the panel around it. It was replaced by
-a listbox that reimplements what the native one gave for free — arrows, Home, End, Enter, Escape,
+a listbox that reimplements what the native one gave for free - arrows, Home, End, Enter, Escape,
 outside click, focus returned to the trigger. A dropdown that looks right but cannot be operated from
 the keyboard is worse than the ugly one.
 
@@ -169,7 +169,7 @@ views. Each action returns enough to update state locally instead.
 work. How far you have scrolled is not part of what you searched for.
 
 **Why coordinates are rounded before the geocoder.** The user consented to *this app* knowing where
-they are. That is not consent for OpenStreetMap to know. Three decimals is about 110 m — enough to
+they are. That is not consent for OpenStreetMap to know. Three decimals is about 110 m - enough to
 name a neighbourhood, which is all the lookup is for.
 
 **Why `localStorage` for the JWT.** The backend returns the token in the login response body rather

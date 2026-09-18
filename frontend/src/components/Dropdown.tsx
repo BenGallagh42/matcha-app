@@ -5,7 +5,7 @@
  * mercy, so it cannot be made to match anything around it. Replacing it means
  * taking on everything it gave for free: arrow keys, Home and End, Escape,
  * closing on an outside click, and returning focus to the trigger afterwards.
- * All of that is here — a dropdown that looks right but cannot be operated from
+ * All of that is here - a dropdown that looks right but cannot be operated from
  * the keyboard is a worse dropdown than the ugly one.
  */
 

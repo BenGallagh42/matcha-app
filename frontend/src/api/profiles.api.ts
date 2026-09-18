@@ -23,7 +23,7 @@ export function getMyProfile(signal?: AbortSignal): Promise<OwnProfile | null> {
 
 /**
  * Someone else's profile. Fetching this **records a profile visit** server-side
- * and bumps their fame rating, so don't call it for previews or prefetching —
+ * and bumps their fame rating, so don't call it for previews or prefetching -
  * only when the user genuinely opens the profile.
  *
  * Adds `hasLikedViewer` and `isConnected` describing the relationship.
@@ -33,7 +33,7 @@ export function getProfileById(userId: number, signal?: AbortSignal): Promise<Pr
 }
 
 /**
- * Partial update — omitted fields keep their current value.
+ * Partial update - omitted fields keep their current value.
  *
  * Two behaviours to surface in the UI:
  *  - changing `email` marks the account unverified and sends a new verification
@@ -55,13 +55,13 @@ export function getMyLikes(signal?: AbortSignal): Promise<InteractionUserSummary
 }
 
 /**
- * Uploads one picture. Max 5 per user, JPEG/PNG/WebP only, 5 MB limit — all
+ * Uploads one picture. Max 5 per user, JPEG/PNG/WebP only, 5 MB limit - all
  * enforced server-side, so mirror those rules in the UI to avoid a pointless 400.
  * The first picture uploaded automatically becomes the avatar.
  */
 export function uploadPicture(file: File): Promise<AddPictureResponse> {
   const formData = new FormData();
-  // Field name must be exactly "picture" — that's what the multer middleware reads.
+  // Field name must be exactly "picture" - that's what the multer middleware reads.
   formData.append('picture', file);
   return api.post<AddPictureResponse>('/api/profiles/me/pictures', formData);
 }

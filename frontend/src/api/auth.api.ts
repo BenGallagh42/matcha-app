@@ -28,7 +28,7 @@ export function verifyEmail(token: string): Promise<MessageResponse> {
 }
 
 /**
- * `username` accepts a username or an email — the backend matches on either.
+ * `username` accepts a username or an email - the backend matches on either.
  * Throws 401 "Please verify your email address before logging in" when the
  * account exists but has not been verified.
  */
@@ -37,7 +37,7 @@ export function login(payload: LoginPayload): Promise<LoginResponse> {
 }
 
 /**
- * Always resolves with the same message whether or not the account exists —
+ * Always resolves with the same message whether or not the account exists -
  * the backend deliberately does not reveal which, so the UI must not either.
  */
 export function requestPasswordReset(email: string): Promise<MessageResponse> {

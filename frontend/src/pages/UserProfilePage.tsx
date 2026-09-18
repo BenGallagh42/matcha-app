@@ -2,7 +2,7 @@
  * Someone else's profile.
  *
  * Opening this page records a visit server-side and bumps their fame rating, so
- * it must only ever be fetched when the user genuinely opened it — never to
+ * it must only ever be fetched when the user genuinely opened it - never to
  * prefetch or preview.
  */
 
@@ -169,7 +169,7 @@ export default function UserProfilePage() {
 
     // Deliberately not aborted on cleanup. The guard above already limits this to
     // one request per profile, so aborting would cancel the only fetch that will
-    // ever run — under StrictMode the first pass gets cancelled and the second
+    // ever run - under StrictMode the first pass gets cancelled and the second
     // returns early, leaving the page permanently empty. There is nothing to save
     // by cancelling either: the visit is recorded the moment the request reaches
     // the server, whether or not we are still listening for the answer.
@@ -475,7 +475,7 @@ export default function UserProfilePage() {
                     void run(
                       async () => {
                         // The response says whether this completed a match, which
-                        // is exactly the state change — no re-fetch required.
+                        // is exactly the state change - no re-fetch required.
                         const { isMatch } = await interactionsApi.likeUser(profile.userId);
                         setLikeSentThisVisit(true);
                         setProfile((current) =>
@@ -579,7 +579,7 @@ export default function UserProfilePage() {
         }
       >
         They disappear from your suggestions, neither of you gets notifications from the other, and
-        any likes between you are deleted — including a match, which cannot be restored by
+        any likes between you are deleted - including a match, which cannot be restored by
         unblocking.
       </ConfirmDialog>
 

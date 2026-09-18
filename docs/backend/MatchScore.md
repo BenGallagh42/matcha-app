@@ -54,7 +54,7 @@ Every candidate profile receives a final score between **0 and 100 points** by c
   - *Prioritizes local matches* as we drop quickly over the first few kilometers
   - Because it never its absolute zero, a user further away can still rank high if both users share several interests or have a high fame rating.
 
-### 1. Distance Score ($S_{\text{distance}}$) — 45% Weight
+### 1. Distance Score ($S_{\text{distance}}$) - 45% Weight
 
 Takes the distance (calculated via **Haversine**) and evaluates proximity using exponential decay:
 
@@ -64,7 +64,7 @@ $$S_{\text{distance}} = 100 \times e^{\left(-\frac{\text{distance}}{25}\right)}$
 * **25 km away**: ~36 points
 * **50 km away**: ~13 points
 
-### 2. Shared Tags Score ($S_{\text{tags}}$) — 35% Weight
+### 2. Shared Tags Score ($S_{\text{tags}}$) - 35% Weight
 
 Rewards common hobbies, giving 25 points per matching tag up to a maximum cap of 100 points:
 
@@ -74,7 +74,7 @@ $$S_{\text{tags}} = \min(100, \text{shared\_tags\_count} \times 25)$$
 * **2 shared tags**: 50 points
 * **4+ shared tags**: 100 points
 
-### 3. Fame Rating Score ($S_{\text{fame}}$) — 20% Weight
+### 3. Fame Rating Score ($S_{\text{fame}}$) - 20% Weight
 
 Provides a visibility boost to active accounts based on their normalized popularity rating ($0-100$ scale):
 

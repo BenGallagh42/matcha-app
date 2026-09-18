@@ -1,7 +1,7 @@
 /**
  * Chat history and the conversation list.
  *
- * Sending a message is NOT here — there is no REST endpoint for it. Messages go
+ * Sending a message is NOT here - there is no REST endpoint for it. Messages go
  * out over the WebSocket as a `chat_message` frame; see SocketContext.
  */
 
@@ -10,7 +10,7 @@ import type { ConversationSummary, Message, WireMessage } from '@/types/ui.types
 
 /**
  * Messages arrive snake_case. `is_read` is missing on the WebSocket frame that
- * echoes a freshly sent message, so it defaults to false — a message nobody has
+ * echoes a freshly sent message, so it defaults to false - a message nobody has
  * opened yet is genuinely unread.
  */
 export function toMessage(row: WireMessage): Message {
@@ -42,7 +42,7 @@ export function getChatHistory(userId: number, signal?: AbortSignal): Promise<Me
  * Every mutual match with its last message and unread count.
  *
  * The backend returns these in match order, not by recency, so they're sorted
- * here — most recent conversation first, matches with no messages last.
+ * here - most recent conversation first, matches with no messages last.
  */
 export function getConversations(signal?: AbortSignal): Promise<ConversationSummary[]> {
   return api
