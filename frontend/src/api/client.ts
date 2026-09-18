@@ -271,16 +271,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     // A 401 on a request that carried a token means the token is dead: expired,
     // or the account was invalidated. Log out once, centrally.
     //
-    // Deliberately excludes /api/auth/*: login answers 401 for wrong credentials,
-    // and a failed login attempt must not wipe an existing session.
-    //
-    // Also excludes the password-change endpoint: it answers 401 when the current
-    // password typed in the form is wrong, which is a mistake in a text field, not
-    // a dead session. Logging the user out there would mean "get your password
-    // wrong once while changing it and you're kicked out of the site."
-    const isSessionCheck =
-      path.startsWith('/api/auth/') || path === '/api/profiles/me/password';
-    if (response.status === 401 && token && !isSessionCheck) {
+    // This stays a blanket rule on purpose. Anything that refuses a valid session
+    // for its own reasons answers 403, never 401 — including the password change,
+    // where a wrong current password is a typo in a form and not a dead token.
+    // Only /api/auth/* is excluded, because login answers 401 for bad credentials
+    // and a failed sign-in must not wipe a session that is already open.
+    if (response.status === 401 && token && !path.startsWith('/api/auth/')) {
       onUnauthorized?.();
     }
     throw extractError(payload, response.status, response.statusText, requestLabel, text.length > 0);

@@ -389,7 +389,9 @@ export async function changePassword(
 
   const matches = await comparePassword(currentPassword, row.password_hash);
   if (!matches) {
-    throw new AppError('Your current password is not correct.', 401);
+    // 403, not 401: the session is valid, it is the typed password that is wrong.
+    // A 401 here would tell the client its token is dead and log the user out.
+    throw new AppError('Your current password is not correct.', 403);
   }
 
   if (await comparePassword(newPassword, row.password_hash)) {

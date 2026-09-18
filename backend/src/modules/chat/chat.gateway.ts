@@ -19,9 +19,18 @@ interface IncomingSocketPayload {
 
 let chatGatewayInstance: ChatGateway | null = null;
 
+/** A burst of a few lines in a row is normal; a hundred in two seconds is not. */
+const MESSAGE_WINDOW_MS = 10_000;
+const MESSAGE_LIMIT = 10;
+
 export class ChatGateway {
   private wss: WebSocketServer;
   private clients: Map<number, Set<AuthenticatedSocket>> = new Map();
+  /**
+   * Timestamps only — no message content. Per account, this answers "how many
+   * messages in the last few seconds" for the rate limit below.
+   */
+  private recentSendTimestamps: Map<number, number[]> = new Map();
 
   constructor(server: HttpServer) {
     this.wss = new WebSocketServer({ server, path: '/ws' });
@@ -94,6 +103,9 @@ export class ChatGateway {
 
               if (sockets.size === 0) {
                 this.clients.delete(ws.userId);
+                // Drops their rate-limit timestamps, not their messages: those
+                // live in the database and are untouched.
+                this.recentSendTimestamps.delete(ws.userId);
                 await chatService.updateUserOnlineStatus(ws.userId, false);
                 this.broadcastStatus(ws.userId, false);
               }
@@ -118,6 +130,24 @@ export class ChatGateway {
     }, 30000);
   }
 
+  /**
+   * Sliding window over the last few seconds, per account rather than per socket
+   * so opening a second tab does not double the allowance.
+   */
+  private isSendingTooFast(userId: number): boolean {
+    const now = Date.now();
+    const recent = (this.recentSendTimestamps.get(userId) ?? []).filter((at) => now - at < MESSAGE_WINDOW_MS);
+
+    if (recent.length >= MESSAGE_LIMIT) {
+      this.recentSendTimestamps.set(userId, recent);
+      return true;
+    }
+
+    recent.push(now);
+    this.recentSendTimestamps.set(userId, recent);
+    return false;
+  }
+
   private async handleMessage(sender: AuthenticatedSocket, payload: IncomingSocketPayload) {
     const { type, recipientId, content } = payload;
 
@@ -129,6 +159,16 @@ export class ChatGateway {
         }
 
         if (!recipientId || !trimmedContent) {
+          return;
+        }
+
+        if (this.isSendingTooFast(sender.userId)) {
+          sender.send(
+            JSON.stringify({
+              type: 'error',
+              message: 'You are sending messages too quickly. Wait a few seconds.',
+            })
+          );
           return;
         }
 
