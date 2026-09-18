@@ -449,7 +449,7 @@ export default function UserProfilePage() {
                     className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm font-medium text-stone transition-[transform,color] duration-150 hover:text-rose active:scale-[0.97] disabled:opacity-60"
                   >
                     <HeartBreakIcon size={18} aria-hidden="true" />
-                    Disconnect
+                    Unmatch
                   </button>
                 </>
               ) : iLikeThem ? (
@@ -483,7 +483,7 @@ export default function UserProfilePage() {
                         );
                       },
                       theyLikeMe
-                        ? `You and ${profile.firstName} are connected.`
+                        ? `You and ${profile.firstName} are now matched. You can message each other.`
                         : `You liked ${profile.firstName}.`
                     )
                   }
@@ -542,8 +542,8 @@ export default function UserProfilePage() {
 
       <ConfirmDialog
         open={dialog === 'unlike'}
-        title={connected ? `Disconnect from ${profile.firstName}?` : `Remove your like?`}
-        confirmLabel={connected ? 'Disconnect' : 'Remove like'}
+        title={connected ? `Unmatch ${profile.firstName}?` : `Remove your like?`}
+        confirmLabel={connected ? 'Unmatch' : 'Remove like'}
         destructive
         busy={busy}
         onCancel={() => setDialog(null)}
@@ -555,7 +555,7 @@ export default function UserProfilePage() {
             // is gone whichever direction it was.
             setProfile((current) => (current ? { ...current, isConnected: false } : current));
           }, connected
-            ? `You are no longer connected to ${profile.firstName}.`
+            ? `You and ${profile.firstName} are no longer matched.`
             : `Your like has been removed.`)
         }
       >

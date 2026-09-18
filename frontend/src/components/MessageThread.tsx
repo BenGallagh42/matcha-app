@@ -50,6 +50,8 @@ export function MessageThread({
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
+  /** Set while the server is refusing sends; the composer stays shut until it passes. */
+  const [pausedUntil, setPausedUntil] = useState<number | null>(null);
 
   const bottom = useRef<HTMLDivElement>(null);
   const nextLocalId = useRef(1);
@@ -58,6 +60,37 @@ export function MessageThread({
     setMessages(initialMessages);
     setPending([]);
   }, [initialMessages]);
+
+  /**
+   * A refusal from the server.
+   *
+   * Nothing echoes back for a message that was refused, so its optimistic copy
+   * would otherwise sit at "Sending…" forever. Clearing every pending copy is
+   * safe: any message that was actually accepted comes back as a real one and is
+   * added by the handler below.
+   */
+  useSocketFrame('error', (frame) => {
+    setPending([]);
+    setSendError(frame.message);
+    if (frame.code === 'rate_limited' && typeof frame.retryAfterMs === 'number') {
+      setPausedUntil(Date.now() + frame.retryAfterMs);
+    }
+  });
+
+  // Reopens the composer the moment the pause is over, without a click.
+  useEffect(() => {
+    if (pausedUntil === null) return;
+    const remaining = pausedUntil - Date.now();
+    if (remaining <= 0) {
+      setPausedUntil(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPausedUntil(null);
+      setSendError(null);
+    }, remaining);
+    return () => window.clearTimeout(timer);
+  }, [pausedUntil]);
 
   // Live delivery, both directions: the recipient's copy and our own echo.
   useSocketFrame('chat_message', (frame) => {
@@ -90,12 +123,17 @@ export function MessageThread({
   }, [messages, pending]);
 
   const isOnline = onlineUserIds.has(matchUserId);
-  const canSend = status === 'open';
+  // Blocked either because the socket is down, or because the server just told us
+  // to slow down. Both disable the button; the second clears itself.
+  const paused = pausedUntil !== null && Date.now() < pausedUntil;
+  const canSend = status === 'open' && !paused;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const content = draft.trim();
     if (!content) return;
+
+    if (pausedUntil !== null && Date.now() < pausedUntil) return;
 
     setSendError(null);
 
@@ -215,7 +253,10 @@ export function MessageThread({
       </div>
 
       <form onSubmit={handleSubmit} className="border-t border-line p-3">
-        {!canSend && (
+        {/* Only about the socket. A rate-limit pause is reported by sendError
+            below, and saying "the connection is open, messages cannot be sent"
+            would contradict itself. */}
+        {status !== 'open' && (
           <p className="mb-2 flex items-center gap-2 rounded-lg bg-rose-soft px-3 py-2 text-sm text-rose">
             <WarningCircleIcon size={16} aria-hidden="true" />
             The live connection is {status}. Messages cannot be sent right now.
@@ -238,7 +279,7 @@ export function MessageThread({
             onKeyDown={handleKeyDown}
             rows={1}
             maxLength={MAX_MESSAGE}
-            placeholder={`Message ${matchName}`}
+            placeholder={paused ? 'Slow down a moment…' : `Message ${matchName}`}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-lg border border-line bg-surface px-3.5 py-2.5 text-base text-ink transition-colors duration-150 placeholder:text-stone/60 hover:border-stone/50"
           />
           <button

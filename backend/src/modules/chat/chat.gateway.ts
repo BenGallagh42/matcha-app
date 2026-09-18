@@ -20,7 +20,7 @@ interface IncomingSocketPayload {
 let chatGatewayInstance: ChatGateway | null = null;
 
 /** A burst of a few lines in a row is normal; a hundred in two seconds is not. */
-const MESSAGE_WINDOW_MS = 10_000;
+const MESSAGE_WINDOW_MS = 20_000;
 const MESSAGE_LIMIT = 10;
 
 export class ChatGateway {
@@ -134,18 +134,19 @@ export class ChatGateway {
    * Sliding window over the last few seconds, per account rather than per socket
    * so opening a second tab does not double the allowance.
    */
-  private isSendingTooFast(userId: number): boolean {
+  private isSendingTooFast(userId: number): number | null {
     const now = Date.now();
     const recent = (this.recentSendTimestamps.get(userId) ?? []).filter((at) => now - at < MESSAGE_WINDOW_MS);
 
     if (recent.length >= MESSAGE_LIMIT) {
       this.recentSendTimestamps.set(userId, recent);
-      return true;
+      // How long until the oldest send leaves the window and a slot frees up.
+      return Math.max(0, MESSAGE_WINDOW_MS - (now - recent[0]));
     }
 
     recent.push(now);
     this.recentSendTimestamps.set(userId, recent);
-    return false;
+    return null;
   }
 
   private async handleMessage(sender: AuthenticatedSocket, payload: IncomingSocketPayload) {
@@ -162,10 +163,15 @@ export class ChatGateway {
           return;
         }
 
-        if (this.isSendingTooFast(sender.userId)) {
+        const retryAfterMs = this.isSendingTooFast(sender.userId);
+        if (retryAfterMs !== null) {
+          // The code lets the client tell this apart from other refusals, and the
+          // delay lets it hold the composer for exactly as long as it needs to.
           sender.send(
             JSON.stringify({
               type: 'error',
+              code: 'rate_limited',
+              retryAfterMs,
               message: 'You are sending messages too quickly. Wait a few seconds.',
             })
           );

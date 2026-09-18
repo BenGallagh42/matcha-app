@@ -369,4 +369,11 @@ export type ServerFrame =
   | { type: 'chat_message'; message: WireMessage }
   | { type: 'notification:received'; notification: WireNotification }
   | { type: 'user_status'; userId: number; isOnline: boolean }
-  | { type: 'error'; message: string };
+  | {
+      type: 'error';
+      message: string;
+      /** Present when the refusal is the chat rate limit, absent otherwise. */
+      code?: 'rate_limited';
+      /** How long to wait before sending again, in milliseconds. */
+      retryAfterMs?: number;
+    };

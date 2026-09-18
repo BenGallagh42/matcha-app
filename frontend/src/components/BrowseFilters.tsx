@@ -247,11 +247,15 @@ export function BrowseFilters({
               placeholderMin="0"
               placeholderMax="100"
             />
-            <div className="flex flex-col gap-2">
-              <label htmlFor="max-distance" className="text-sm font-medium text-ink">
-                Within
-              </label>
+            {/* fieldset/legend like the two above: a legend is laid out by the
+                browser rather than as a flex child, so a plain label here left
+                this column 8px lower than its neighbours. */}
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-sm font-medium text-ink">Within</legend>
               <div className="flex items-center gap-2">
+                <label htmlFor="max-distance" className="sr-only">
+                  Maximum distance in kilometres
+                </label>
                 <input
                   id="max-distance"
                   type="number"
@@ -264,7 +268,7 @@ export function BrowseFilters({
                 />
                 <span className="text-sm text-stone">km</span>
               </div>
-            </div>
+            </fieldset>
           </div>
 
           {showTagFilter && tagPool.length > 0 && (
