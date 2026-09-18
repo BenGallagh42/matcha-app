@@ -91,6 +91,17 @@ it, and the rebuild is only worth it if nothing is lost: arrows, Home, End, Ente
 outside click, focus returned to the trigger, `role="listbox"` and `aria-activedescendant` are all
 there. Every option is 44px on a 320px screen.
 
+## The map
+
+MapLibre draws its own DOM, so its furniture is styled in `index.css` rather than by the component
+that creates it. Three decisions worth defending:
+
+- A pin is a **teardrop**, not a disc. Its tip is the position, so it points at a place instead of
+  covering it. The avatar inside is counter-rotated so faces stay upright.
+- The popup is rebuilt to look like a card from the rest of the site - our radius, our line colour,
+  our shadow - because MapLibre's default bubble is browser furniture in the middle of the app.
+- Online is the **border** of the pin, never the only signal: the card behind it says so in words.
+
 ## Responsive
 
 - Mobile-first. The breakpoint that matters is `lg` (1024px), where chat splits into two panes and

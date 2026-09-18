@@ -213,7 +213,18 @@ All five, each within 10 seconds and without reloading:
 - [ ] A biography of 400 characters with no spaces wraps instead of stretching the profile
 - [ ] Navigating to a new page starts at the top, not where the previous page was scrolled to
 
-## 16. Bonus: the map
+## 16. Bonus: the photo gallery
+
+- [ ] Dropping a file on the photo area opens the editor, and so does picking one
+- [ ] The corners crop, the frame moves, and the pixel size shown matches what is saved
+- [ ] Rotate left and right both work, and the crop follows the rotation
+- [ ] Each filter changes the preview, and the saved photo matches the preview
+- [ ] Cancel adds nothing; Add photo adds exactly one
+- [ ] The sixth photo is refused with a message saying five is the limit
+- [ ] Adding or deleting a photo does **not** clear the other fields you were editing
+- [ ] Nothing appears in the console while adding a photo
+
+## 17. Bonus: the map
 
 - [ ] `/browse` offers a List / Map switch, and the choice survives a refresh (it is in the URL)
 - [ ] Switching to the map does **not** reload the results, and the pins match the list
@@ -225,7 +236,7 @@ All five, each within 10 seconds and without reloading:
 - [ ] A profile with no position is counted in a message rather than pinned somewhere invented
 - [ ] At 375px the map fits with no horizontal scrolling
 
-## 17. Error handling
+## 18. Error handling
 
 - [ ] `docker compose stop backend`, then try any action → a specific message saying the server is
       unreachable, not a blank screen

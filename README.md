@@ -72,6 +72,13 @@ Seeded accounts all use the password `Password123!`, with emails of the form
 - Realtime chat and notifications over a single WebSocket, with unread badges on every page and a
   server-side send limit so a thread cannot be flooded
 
+## Bonus features
+
+- Personal photo gallery with drag-and-drop upload and in-browser editing: crop by the corners,
+  rotate, and filters, applied before the file is sent
+- Interactive map of suggested profiles, with precise browser geolocation on request. Tiles are
+  vector, from OpenFreeMap, which needs no API key
+
 ## Constraints
 
 Set by the subject: no ORM, no full-stack framework, all SQL written by hand, at least 500 seeded

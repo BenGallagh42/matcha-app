@@ -37,6 +37,7 @@ requires messages and notifications to arrive from **any** page.
 | React Router 6 | Route guards as wrapper routes rather than checks scattered in pages |
 | Native `WebSocket` | The backend runs raw `ws`. Socket.IO is a different wire protocol and cannot talk to it |
 | `@phosphor-icons/react` | One icon family, consistent weight |
+| `maplibre-gl` | The map bonus only. Reads the vector tiles OpenFreeMap serves without an API key |
 
 **No state library.** Three contexts cover everything app-wide; anything else is local to a page.
 Adding Redux here would be ceremony without a problem to solve.

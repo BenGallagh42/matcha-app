@@ -88,7 +88,8 @@ Three providers, mounted above the router in `App.tsx`.
 | `Dropdown.tsx` | A styled listbox replacing the native `<select>`, whose option list the operating system draws and nothing can restyle. Keeps everything the native one gave for free: arrows, Home, End, Escape, outside click, focus returned to the trigger |
 | `TagInput.tsx` | Interests. Space, comma and Enter each commit a tag; suggestions come from the tags people actually use |
 | `LocationPicker.tsx` | GPS behind the browser prompt, a place search, and a built-in city list so coordinates are reachable with no network |
-| `PhotoManager.tsx` | Up to five photos: upload, choose the avatar, delete, with a warning before the last one goes |
+| `PhotoManager.tsx` | Up to five photos: drag-and-drop or pick, choose the avatar, delete, with a warning before the last one goes |
+| `PhotoEditor.tsx` | The gallery bonus: crop by the corners, rotate, filters, all in the browser before the file is sent |
 | `PasswordChange.tsx` | Change your password, asking for the current one. Its own form so it cannot ride along with a profile save |
 
 **Display**
