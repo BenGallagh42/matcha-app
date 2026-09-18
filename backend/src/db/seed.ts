@@ -1,6 +1,6 @@
 import pool from '../config/db';
 import { faker } from '@faker-js/faker';
-import bcrypt from 'bcrypt';
+import { hashPassword } from '../utils/password.util';
 
 async function seed() {
   console.log('🌱 Starting comprehensive database seed...');
@@ -21,7 +21,6 @@ async function seed() {
       tagIds.push(res.rows[0].id);
     }
 
-    const passwordHash = await bcrypt.hash('Password123!', 10);
     const createdUserIds: number[] = [];
 
     // 2. Generate 500 Seed Users and Profiles
@@ -32,6 +31,8 @@ async function seed() {
       const usernameGenerator = (faker.internet as any).username || (faker.internet as any).userName;
       const username = `${usernameGenerator.call(faker.internet, { firstName, lastName }).toLowerCase()}_${i}`;
       const email = `seed_user_${i}@example.com`;
+
+      const passwordHash = await hashPassword('Password123!');
 
       const userRes = await client.query<{ id: number }>(
         `INSERT INTO users (email, username, first_name, last_name, password_hash, is_verified)
@@ -87,85 +88,7 @@ async function seed() {
     }
 
     // 3. Seed Interactions (Views, Likes, Matches, Messages, Blocks, Reports)
-
-    // Profile Views
-    for (let i = 0; i < 300; i++) {
-      const viewer = faker.helpers.arrayElement(createdUserIds);
-      const viewed = faker.helpers.arrayElement(createdUserIds);
-      if (viewer !== viewed) {
-        await client.query(
-          `INSERT INTO views (viewer_id, viewed_id) VALUES ($1, $2)`,
-          [viewer, viewed]
-        );
-      }
-    }
-
-    // Likes & Mutual Matches with Chat Messages
-    const matchedPairs: Set<string> = new Set();
-
-    for (let i = 0; i < 80; i++) {
-      const u1 = faker.helpers.arrayElement(createdUserIds);
-      const u2 = faker.helpers.arrayElement(createdUserIds);
-      if (u1 === u2) continue;
-
-      // Single-sided like
-      await client.query(
-        `INSERT INTO likes (liker_id, liked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-        [u1, u2]
-      );
-
-      // 40% chance of reciprocal match
-      if (faker.datatype.boolean({ probability: 0.4 })) {
-        await client.query(
-          `INSERT INTO likes (liker_id, liked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-          [u2, u1]
-        );
-
-        const pairKey = [u1, u2].sort((a, b) => a - b).join('-');
-        if (!matchedPairs.has(pairKey)) {
-          matchedPairs.add(pairKey);
-
-          // Seed 2-5 chat messages for mutual match
-          const msgCount = faker.number.int({ min: 2, max: 5 });
-          for (let m = 0; m < msgCount; m++) {
-            const sender = m % 2 === 0 ? u1 : u2;
-            const receiver = sender === u1 ? u2 : u1;
-            await client.query(
-              `INSERT INTO messages (sender_id, receiver_id, content, is_read)
-               VALUES ($1, $2, $3, $4)`,
-              [sender, receiver, faker.lorem.sentence(), faker.datatype.boolean()]
-            );
-          }
-        }
-      }
-    }
-
-    // Blocks (Sample 5 blocks)
-    for (let i = 0; i < 5; i++) {
-      const blocker = faker.helpers.arrayElement(createdUserIds);
-      const blocked = faker.helpers.arrayElement(createdUserIds);
-      if (blocker !== blocked) {
-        await client.query(
-          `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-          [blocker, blocked]
-        );
-      }
-    }
-
-    // Reports (Sample 5 reports)
-    for (let i = 0; i < 5; i++) {
-      const reporter = faker.helpers.arrayElement(createdUserIds);
-      const reported = faker.helpers.arrayElement(createdUserIds);
-      if (reporter !== reported) {
-        await client.query(
-          `INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3)`,
-          [reporter, reported, faker.helpers.arrayElement(['Inappropriate photo', 'Fake account', 'Harassment', 'Spam'])]
-        );
-      }
-    }
-
     await client.query('COMMIT');
-    console.log('✅ Successfully seeded database with complete interactions!');
     process.exit(0);
   } catch (error: unknown) {
     await client.query('ROLLBACK');
