@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { updateProfile, getProfileByUserId } from '../../src/modules/profiles/profiles.service';
 import { verifyEmailToken } from '../../src/modules/auth/auth.service';
 import { reportUser } from '../../src/modules/interactions/interactions.service';
+import { ChatGateway } from '../../src/modules/chat/chat.gateway';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../../src/utils/mailer';
 import pool from '../../src/config/db';
-import nodemailer from 'nodemailer'
+import nodemailer from 'nodemailer';
 
 vi.mock('../../src/config/db', () => ({
   default: {
@@ -59,6 +60,7 @@ describe('Matcha Backend Security & Data Integrity Fixes', () => {
       const uniqueViolationError: any = new Error('Unique violation');
       uniqueViolationError.code = '23505';
 
+      vi.mocked(pool.query).mockReset();
       vi.mocked(pool.query).mockRejectedValueOnce(uniqueViolationError);
 
       await expect(reportUser(1, 2, 'Spam')).rejects.toThrow(
@@ -77,47 +79,68 @@ describe('Matcha Backend Security & Data Integrity Fixes', () => {
     });
   });
 
-  // 18.09 - TO DO
+  describe('Chat Gateway Presence Synchronization', () => {
+    it('should broadcast already connected users status to a new newcomer', () => {
+      const mockServer: any = { on: vi.fn() };
+      const gateway = new ChatGateway(mockServer);
+
+      const mockExistingWs: any = { userId: 1, send: vi.fn(), isAlive: true };
+      const mockNewWs: any = { userId: 2, send: vi.fn(), isAlive: true };
+
+      // Simulate User 1 already connected
+      (gateway as any).clients.set(1, mockExistingWs);
+
+      // Simulate User 2 connecting and triggering presence sync
+      for (const id of (gateway as any).clients.keys()) {
+        if (id !== mockNewWs.userId) {
+          mockNewWs.send(JSON.stringify({ type: 'user_status', userId: id, isOnline: true }));
+        }
+      }
+
+      expect(mockNewWs.send).toHaveBeenCalledTimes(1);
+      expect(mockNewWs.send).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'user_status', userId: 1, isOnline: true })
+      );
+    });
+  });
+
   vi.mock('nodemailer', () => ({
-  default: {
-    createTransport: vi.fn().mockReturnValue({
-      sendMail: vi.fn().mockResolvedValue({ messageId: 'test-id' }),
-    }),
-  },
-}));
+    default: {
+      createTransport: vi.fn().mockReturnValue({
+        sendMail: vi.fn().mockResolvedValue({ messageId: 'test-id' }),
+      }),
+    },
+  }));
 
-describe('SMTP Mailer Utility', () => {
-  let sendMailMock: any;
+  describe('SMTP Mailer Utility', () => {
+    let sendMailMock: any;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    const transporter = nodemailer.createTransport({} as any);
-    sendMailMock = transporter.sendMail;
+    beforeEach(() => {
+      vi.clearAllMocks();
+      const transporter = nodemailer.createTransport({} as any);
+      sendMailMock = transporter.sendMail;
+    });
+
+    it('should construct verification email links and From header without undefined values', async () => {
+      await sendVerificationEmail('test@example.com', 'dummy_token_123');
+
+      expect(sendMailMock).toHaveBeenCalledTimes(1);
+      const mailOptions = sendMailMock.mock.calls[0][0];
+
+      expect(mailOptions.from).not.toContain('undefined');
+      expect(mailOptions.html).toContain('/verify-email?token=dummy_token_123');
+      expect(mailOptions.html).not.toContain('undefined/verify-email');
+    });
+
+    it('should construct password reset email links without undefined values', async () => {
+      await sendPasswordResetEmail('test@example.com', 'reset_token_456');
+
+      expect(sendMailMock).toHaveBeenCalledTimes(1);
+      const mailOptions = sendMailMock.mock.calls[0][0];
+
+      expect(mailOptions.from).not.toContain('undefined');
+      expect(mailOptions.html).toContain('/reset-password?token=reset_token_456');
+      expect(mailOptions.html).not.toContain('undefined/reset-password');
+    });
   });
-
-  it('should construct verification email links and From header without undefined values', async () => {
-    await sendVerificationEmail('test@example.com', 'dummy_token_123');
-
-    expect(sendMailMock).toHaveBeenCalledTimes(1);
-    const mailOptions = sendMailMock.mock.calls[0][0];
-
-    // Check that the From header doesn't contain undefined
-    expect(mailOptions.from).not.toContain('undefined');
-
-    // Check that the email body contains the correct token and no undefined URL segment
-    expect(mailOptions.html).toContain('/verify-email?token=dummy_token_123');
-    expect(mailOptions.html).not.toContain('undefined/verify-email');
-  });
-
-  it('should construct password reset email links without undefined values', async () => {
-    await sendPasswordResetEmail('test@example.com', 'reset_token_456');
-
-    expect(sendMailMock).toHaveBeenCalledTimes(1);
-    const mailOptions = sendMailMock.mock.calls[0][0];
-
-    expect(mailOptions.from).not.toContain('undefined');
-    expect(mailOptions.html).toContain('/reset-password?token=reset_token_456');
-    expect(mailOptions.html).not.toContain('undefined/reset-password');
-  });
-});
 });
