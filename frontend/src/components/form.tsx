@@ -12,6 +12,7 @@
 
 import { useState } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
+import { Dropdown } from '@/components/Dropdown';
 import { Link } from 'react-router-dom';
 import { CheckIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react';
 import { PASSWORD_RULES } from '@/lib/validation';
@@ -136,27 +137,17 @@ export function Select<T extends string>({
         {label}
       </label>
 
-      <select
+      <Dropdown
         id={id}
+        label={label}
         value={value}
-        onChange={(event) => onChange(event.target.value as T)}
-        aria-invalid={Boolean(error)}
-        aria-describedby={[errorId, hintId].filter(Boolean).join(' ') || undefined}
-        className={[
-          'min-h-11 w-full rounded-lg border bg-surface px-3 text-base text-ink',
-          'transition-colors duration-150',
-          error ? 'border-rose' : 'border-line hover:border-stone/50',
-        ].join(' ')}
-      >
-        <option value="" disabled>
-          {placeholder}
-        </option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+        options={options}
+        onChange={onChange}
+        placeholder={placeholder}
+        invalid={Boolean(error)}
+        describedBy={[errorId, hintId].filter(Boolean).join(' ') || undefined}
+        block
+      />
 
       {hint && !error && (
         <p id={hintId} className="text-xs text-stone">

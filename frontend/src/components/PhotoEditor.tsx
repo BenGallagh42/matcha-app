@@ -116,17 +116,25 @@ export function PhotoEditor({
   const drag = useRef<{ mode: DragMode; x: number; y: number; start: CropRect } | null>(null);
 
   useEffect(() => {
-    // StrictMode runs this twice on mount, and the first cleanup revokes the URL
-    // the first load is still using. Without this flag that aborted load reports
-    // failure over the second, successful one.
     let cancelled = false;
+    let settled = false;
     const url = URL.createObjectURL(file);
     const image = new Image();
+
+    // Two ways to get this wrong: revoke while the load is in flight and the
+    // browser reports a failed request, revoke once loaded and the preview <img>
+    // below loses its source. So it is released only when both are done with it.
+    const release = () => URL.revokeObjectURL(url);
+
     image.onload = () => {
-      if (!cancelled) setSource(image);
+      settled = true;
+      if (cancelled) release();
+      else setSource(image);
     };
     image.onerror = () => {
-      if (!cancelled) setLoadError(true);
+      settled = true;
+      if (cancelled) release();
+      else setLoadError(true);
     };
     image.src = url;
 
@@ -137,7 +145,7 @@ export function PhotoEditor({
 
     return () => {
       cancelled = true;
-      URL.revokeObjectURL(url);
+      if (settled) release();
     };
   }, [file]);
 
