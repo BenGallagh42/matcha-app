@@ -12,6 +12,7 @@ SCHEMA        = backend/src/db/schema.sql
 FRONTEND_PORT ?= 3000
 BACKEND_PORT  ?= 5000
 DB_PORT       ?= 5432
+MAIL_PORT     ?= 8025
 
 # Colors
 GREEN  = \033[1;32m
@@ -27,9 +28,8 @@ $(NAME): up-db db-schema up wait-api db-seed banner
 
 env:
 	@if [ ! -f .env ]; then \
-		echo "$(YELLOW)⚙️  No .env found - creating one from .env.example$(RESET)"; \
-		cp .env.example .env; \
-		echo "$(GREEN)✅ .env created (set JWT_SECRET and the SMTP values before real use)$(RESET)"; \
+		echo "$(RED)❌ No .env found.$(RESET)"; \
+		exit 1; \
 	else \
 		echo "$(GREEN)✅ Root .env verified$(RESET)"; \
 	fi
@@ -100,14 +100,14 @@ banner: status-container
 	@echo ""
 	@echo "$(GREEN)  💘 Matcha is up$(RESET)"
 	@echo ""
-	@echo "     Open the site   $(BLUE)http://localhost:$(FRONTEND_PORT)$(RESET)"
-	@echo "     API             http://localhost:$(BACKEND_PORT)/api"
-	@echo "     Database        localhost:$(DB_PORT)"
+	@echo "     Open the site   $(BLUE)http://localhost:$${FRONTEND_PORT:-3000}$(RESET)"
+	@echo "     API             $(BLUE)http://localhost:$${BACKEND_PORT:-5000}/api$(RESET)"
+	@echo "     Database        $(BLUE)http://localhost:$${DB_PORT:-5432}$(RESET)"
+	@echo "     MailHog UI      $(BLUE)http://localhost:$${MAILHOG_PORT:-8025}$(RESET)"
 	@echo ""
 	@echo "     make status     Full system overview"
 	@echo "     make help       Every command"
 	@echo ""
-
 status: status-container status-endpoints status-database status-users status-curl
 
 status-container:
@@ -129,8 +129,9 @@ status-container:
 status-endpoints:
 	@echo ""
 	@echo "  Frontend Web:   $(BLUE)http://localhost:$${FRONTEND_PORT:-3000}$(RESET)"
-	@echo "  Backend API:    $(BLUE)http://localhost:$${PORT:-5000}$(RESET)"
-	@echo "  Database Port:  $(BLUE)localhost:$${DB_PORT:-5432}$(RESET)\n"
+	@echo "  Backend API:    $(BLUE)http://localhost:$${BACKEND_PORT:-5000}/api$(RESET)"
+	@echo "  Database Port:  $(BLUE)http://localhost:$${DB_PORT:-5432}$(RESET)"
+	@echo "  MailHog UI:     $(BLUE)http://localhost:$${MAILHOG_PORT:-8025}$(RESET)\n"
 
 status-database:
 	@echo ""
