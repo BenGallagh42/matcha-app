@@ -16,7 +16,8 @@ async function startServer() {
     console.error('Failed to reset online statuses on startup:', err);
   }
 
-  server.listen(env.PORT, () => {
+  // server.listen(env.PORT, () => {
+  server.listen(Number(env.PORT), '0.0.0.0', () => {
     console.log(`Matcha backend listening on port ${env.PORT}`);
   });
 }
