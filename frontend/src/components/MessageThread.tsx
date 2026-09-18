@@ -138,7 +138,7 @@ export function MessageThread({
   }, [messages]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
       <header className="flex items-center gap-3 border-b border-line px-4 py-3">
         <Link to={`/users/${matchUserId}`} className="flex min-w-0 items-center gap-3">
           {matchAvatarUrl ? (
@@ -160,7 +160,7 @@ export function MessageThread({
         </Link>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4">
+      <div className="min-w-0 flex-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 && pending.length === 0 && (
           <p className="py-10 text-center text-sm text-stone">
             You matched with {matchName}. Nobody has said anything yet.
@@ -177,7 +177,7 @@ export function MessageThread({
                   <li key={message.id} className={mine ? 'flex justify-end' : 'flex justify-start'}>
                     <div
                       className={[
-                        'max-w-[75%] rounded-2xl px-3.5 py-2',
+                        'max-w-[75%] min-w-0 rounded-2xl px-3.5 py-2',
                         mine
                           ? 'rounded-br-sm bg-matcha text-white'
                           : 'rounded-bl-sm bg-surface text-ink',
@@ -202,7 +202,7 @@ export function MessageThread({
             {pending.map((item) => (
               <li key={item.localId} className="flex justify-end">
                 {/* Dimmed until the server confirms it, so "sent" is never claimed early. */}
-                <div className="max-w-[75%] rounded-2xl rounded-br-sm bg-matcha/60 px-3.5 py-2 text-white">
+                <div className="max-w-[75%] min-w-0 rounded-2xl rounded-br-sm bg-matcha/60 px-3.5 py-2 text-white">
                   <p className="text-sm break-words whitespace-pre-wrap">{item.content}</p>
                   <p className="mt-1 text-right text-[11px] text-white/70">Sending…</p>
                 </div>

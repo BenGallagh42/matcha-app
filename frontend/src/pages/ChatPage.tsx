@@ -128,7 +128,7 @@ export default function ChatPage() {
 
       <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
         {/* Below lg, the list hides once a conversation is open so the thread gets the screen. */}
-        <div className={activeId !== null ? 'hidden lg:block' : undefined}>
+        <div className={activeId !== null ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
           {listError ? (
             <div role="alert" className="rounded-xl border border-rose/30 bg-rose-soft p-4">
               <p className="text-sm font-medium text-rose">Conversations could not be loaded</p>
@@ -145,7 +145,7 @@ export default function ChatPage() {
           )}
         </div>
 
-        <div className={activeId === null ? 'hidden lg:block' : undefined}>
+        <div className={activeId === null ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
           {activeId === null ? (
             <div className="flex h-full min-h-80 flex-col items-center justify-center rounded-xl border border-dashed border-line px-6 text-center">
               <ChatCircleIcon size={30} className="text-stone/60" aria-hidden="true" />
@@ -166,7 +166,7 @@ export default function ChatPage() {
               </p>
             </div>
           ) : messages && user ? (
-            <div className="h-[calc(100dvh-16rem)] min-h-96 overflow-hidden rounded-xl border border-line bg-paper">
+            <div className="h-[calc(100dvh-16rem)] min-h-96 min-w-0 overflow-hidden rounded-xl border border-line bg-paper">
               <MessageThread
                 key={activeId}
                 matchUserId={activeId}
