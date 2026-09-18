@@ -12,6 +12,7 @@ import { CompassIcon } from '@phosphor-icons/react';
 import * as browsingApi from '@/api/browsing.api';
 import { ApiError } from '@/api/client';
 import { rememberBrowseList } from '@/lib/browseList';
+import { tagChoices } from '@/lib/tags';
 import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { BrowseFilters } from '@/components/BrowseFilters';
@@ -170,7 +171,8 @@ export default function BrowsePage() {
       <BrowseFilters
         filters={filters}
         onApply={applyFilters}
-        availableTags={myTags}
+        availableTags={tagChoices(myTags)}
+        showTagFilter
         resultCount={loading ? null : candidates === null ? null : total}
       />
 

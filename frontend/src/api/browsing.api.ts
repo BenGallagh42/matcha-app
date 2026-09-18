@@ -84,7 +84,8 @@ function toPage(wire: WirePage<WireBrowsingCandidate>): Page<BrowsingCandidate> 
  * biography, coordinates and an avatar. Route that to the profile setup page
  * rather than showing it as an error.
  *
- * Ignores the `tags` filter — that one is search-only.
+ * IV.3 requires this list to be filterable on age, location, fame and common
+ * tags, so all four travel.
  */
 export function getCandidates(
   filters: BrowsingFilters = {},
@@ -96,7 +97,7 @@ export function getCandidates(
 }
 
 /**
- * Advanced search. Same filters as the suggestions list, plus `tags`.
+ * Advanced search. The same criteria as the suggestions list.
  *
  * Applies the same two-way orientation matching, so results are a filtered subset
  * of what /candidates would return rather than a wider net.

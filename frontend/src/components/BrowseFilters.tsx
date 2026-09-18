@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { getTags } from '@/api/tags.api';
 import { FunnelIcon, XIcon } from '@phosphor-icons/react';
 import type { BrowsingFilters, CandidateSortBy, SortOrder } from '@/types/ui.types';
 
@@ -78,6 +79,22 @@ export function BrowseFilters({
   const [maxFame, setMaxFame] = useState('');
   const [maxDistance, setMaxDistance] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [tagQuery, setTagQuery] = useState('');
+  /** Every tag in use, so a tag someone invented is filterable too. */
+  const [realTags, setRealTags] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    if (!showTagFilter) return;
+    const controller = new AbortController();
+    getTags(controller.signal)
+      .then((tags) => {
+        if (tags.length > 0) setRealTags(tags);
+      })
+      .catch(() => {
+        /* the prop stays the fallback */
+      });
+    return () => controller.abort();
+  }, [showTagFilter]);
 
   // Reseed the draft whenever the applied filters change, including on first load
   // from the URL, so the panel always reflects what is actually in effect.
@@ -120,6 +137,13 @@ export function BrowseFilters({
     onApply({ sortBy: filters.sortBy, order: filters.order });
     setOpen(false);
   }
+
+  // Capped: a long list is a wall, and the search box is how you reach the rest.
+  const needle = tagQuery.trim().toLowerCase();
+  const tagPool = realTags ?? availableTags;
+  const matchingTags = tagPool
+    .filter((tag) => !tags.includes(tag) && (!needle || tag.toLowerCase().includes(needle)))
+    .slice(0, 12);
 
   return (
     <div className="flex flex-col gap-3">
@@ -243,37 +267,65 @@ export function BrowseFilters({
             </div>
           </div>
 
-          {showTagFilter && availableTags.length > 0 && (
+          {showTagFilter && tagPool.length > 0 && (
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-ink">Interests</span>
-              <ul className="flex flex-wrap gap-2">
-                {availableTags.map((tag) => {
-                  const selected = tags.includes(tag);
-                  return (
+              <label htmlFor="tag-filter" className="text-sm font-medium text-ink">
+                Interests
+              </label>
+
+              {/* Selected first, so what is active is never scrolled out of sight. */}
+              {tags.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {tags.map((tag) => (
                     <li key={tag}>
                       <button
                         type="button"
-                        aria-pressed={selected}
-                        onClick={() =>
-                          setTags((current) =>
-                            selected ? current.filter((t) => t !== tag) : [...current, tag]
-                          )
-                        }
-                        className={[
-                          'flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm',
-                          'transition-[transform,border-color,background-color] duration-150 active:scale-[0.97]',
-                          selected
-                            ? 'border-matcha bg-matcha-soft text-matcha-deep'
-                            : 'border-line text-stone hover:border-stone/50',
-                        ].join(' ')}
+                        aria-label={`Remove ${tag} from the filter`}
+                        onClick={() => setTags((current) => current.filter((t) => t !== tag))}
+                        className="flex min-h-11 items-center gap-1 rounded-full border border-matcha bg-matcha-soft px-3 text-sm text-matcha-deep transition-transform duration-150 active:scale-[0.97]"
                       >
                         {tag}
-                        {selected && <XIcon size={11} weight="bold" aria-hidden="true" />}
+                        <XIcon size={11} weight="bold" aria-hidden="true" />
                       </button>
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              )}
+
+              {/* Typed search rather than every tag at once: the list is whatever
+                  people have invented, so it has no fixed size. */}
+              <input
+                id="tag-filter"
+                value={tagQuery}
+                onChange={(event) => setTagQuery(event.target.value)}
+                placeholder="Search interests"
+                className="min-h-11 w-full rounded-lg border border-line bg-surface px-3.5 text-base text-ink transition-colors duration-150 placeholder:text-stone/60 hover:border-stone/50"
+              />
+
+              {matchingTags.length > 0 ? (
+                <ul className="flex flex-wrap gap-2">
+                  {matchingTags.map((tag) => (
+                    <li key={tag}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTags((current) => [...current, tag]);
+                          setTagQuery('');
+                        }}
+                        className="flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-stone transition-[transform,border-color] duration-150 hover:border-stone/50 active:scale-[0.97]"
+                      >
+                        {tag}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-stone">
+                  {tagQuery.trim()
+                    ? `No interest matches "${tagQuery.trim()}".`
+                    : 'Every interest is already selected.'}
+                </p>
+              )}
             </div>
           )}
 
