@@ -13,7 +13,7 @@ import {
   validateUsername,
 } from '@/lib/validation';
 
-type FieldName = 'email' | 'username' | 'firstName' | 'lastName' | 'password';
+type FieldName = 'email' | 'username' | 'firstName' | 'lastName' | 'password' | 'confirmation';
 
 const EMPTY_FORM: Record<FieldName, string> = {
   email: '',
@@ -21,6 +21,7 @@ const EMPTY_FORM: Record<FieldName, string> = {
   firstName: '',
   lastName: '',
   password: '',
+  confirmation: '',
 };
 
 /**
@@ -28,7 +29,14 @@ const EMPTY_FORM: Record<FieldName, string> = {
  * Focus after a failed submit has to land on the first field the user can *see*
  * is wrong, otherwise it jumps past earlier errors to one further down the page.
  */
-const FIELD_ORDER: FieldName[] = ['firstName', 'lastName', 'username', 'email', 'password'];
+const FIELD_ORDER: FieldName[] = [
+  'firstName',
+  'lastName',
+  'username',
+  'email',
+  'password',
+  'confirmation',
+];
 
 export default function RegisterPage() {
   const [form, setForm] = useState(EMPTY_FORM);
@@ -56,11 +64,19 @@ export default function RegisterPage() {
         return validateName(form.lastName, 'Last name');
       case 'password':
         return validatePassword(form.password);
+      case 'confirmation':
+        return form.confirmation !== form.password ? 'The two passwords do not match.' : null;
     }
   }
 
   /** Runs on blur: correcting someone mid-word is hostile, correcting them after is helpful. */
   function handleBlur(name: FieldName) {
+    // Tabbing past an empty confirmation box is not a typo yet, so stay quiet
+    // until there is something to compare against.
+    if (name === 'confirmation' && !form.confirmation) {
+      setErrors((current) => ({ ...current, confirmation: undefined }));
+      return;
+    }
     const message = validateField(name);
     setErrors((current) => ({ ...current, [name]: message ?? undefined }));
   }
@@ -200,6 +216,17 @@ export default function RegisterPage() {
           />
           <PasswordChecklist password={form.password} />
         </div>
+
+        <Field
+          id="confirmation"
+          label="Confirm password"
+          type="password"
+          value={form.confirmation}
+          onChange={(value) => setField('confirmation', value)}
+          onBlur={() => handleBlur('confirmation')}
+          autoComplete="new-password"
+          error={errors.confirmation}
+        />
 
         {formError && <FormError message={formError} />}
 
