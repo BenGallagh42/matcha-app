@@ -273,7 +273,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     //
     // Deliberately excludes /api/auth/*: login answers 401 for wrong credentials,
     // and a failed login attempt must not wipe an existing session.
-    if (response.status === 401 && token && !path.startsWith('/api/auth/')) {
+    //
+    // Also excludes the password-change endpoint: it answers 401 when the current
+    // password typed in the form is wrong, which is a mistake in a text field, not
+    // a dead session. Logging the user out there would mean "get your password
+    // wrong once while changing it and you're kicked out of the site."
+    const isSessionCheck =
+      path.startsWith('/api/auth/') || path === '/api/profiles/me/password';
+    if (response.status === 401 && token && !isSessionCheck) {
       onUnauthorized?.();
     }
     throw extractError(payload, response.status, response.statusText, requestLabel, text.length > 0);
