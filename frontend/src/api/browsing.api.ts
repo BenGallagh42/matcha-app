@@ -31,6 +31,13 @@ function toSexualPreference(value: string): SexualPreference | null {
   return value === 'male' || value === 'female' || value === 'bisexual' ? value : null;
 }
 
+/** Null rather than 0 for a missing position: the map must skip the pin, not put it off Africa. */
+function toCoordinate(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const parsed = typeof value === 'number' ? value : Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function toCandidate(row: WireBrowsingCandidate): BrowsingCandidate {
   return {
     id: row.id,
@@ -48,6 +55,8 @@ function toCandidate(row: WireBrowsingCandidate): BrowsingCandidate {
     tags: row.tags ?? [],
     commonTagsCount: row.common_tags_count,
     distance: row.distance,
+    latitude: toCoordinate(row.latitude),
+    longitude: toCoordinate(row.longitude),
   };
 }
 

@@ -213,7 +213,19 @@ All five, each within 10 seconds and without reloading:
 - [ ] A biography of 400 characters with no spaces wraps instead of stretching the profile
 - [ ] Navigating to a new page starts at the top, not where the previous page was scrolled to
 
-## 16. Error handling
+## 16. Bonus: the map
+
+- [ ] `/browse` offers a List / Map switch, and the choice survives a refresh (it is in the URL)
+- [ ] Switching to the map does **not** reload the results, and the pins match the list
+- [ ] The tiles come from OpenStreetMap and the attribution is visible at the bottom right
+- [ ] Clicking a pin opens a card with the name, age and distance, and a link to the profile
+- [ ] Your own position is a distinct marker, and the distances are measured from it
+- [ ] "Locate me precisely" asks the browser for permission and reports the accuracy in metres
+- [ ] Refusing that permission shows what was refused and how to allow it, not a bare failure
+- [ ] A profile with no position is counted in a message rather than pinned somewhere invented
+- [ ] At 375px the map fits with no horizontal scrolling
+
+## 17. Error handling
 
 - [ ] `docker compose stop backend`, then try any action → a specific message saying the server is
       unreachable, not a blank screen

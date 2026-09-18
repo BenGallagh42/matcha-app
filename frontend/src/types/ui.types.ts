@@ -211,6 +211,9 @@ export interface WireBrowsingCandidate {
   common_tags_count: number;
   /** Computed in JS server-side, so always a real number. */
   distance: number;
+  /** NUMERIC columns, so strings, and absent until the backend ships them. */
+  latitude?: string | number | null;
+  longitude?: string | number | null;
   matchScore?: number;
 }
 
@@ -233,6 +236,9 @@ export interface BrowsingCandidate {
   commonTagsCount: number;
   /** Kilometres from the current user. */
   distance: number;
+  /** Null when the backend sent no position, which the map skips rather than guesses. */
+  latitude: number | null;
+  longitude: number | null;
   /** Server-computed relevance: 45% distance, 35% shared tags, 20% fame. */
   matchScore?: number;
 }

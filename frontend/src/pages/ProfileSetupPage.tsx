@@ -66,6 +66,9 @@ export default function ProfileSetupPage() {
 
   // Seed the form from whatever is already saved, so returning to this page to
   // fix one thing does not mean retyping everything.
+  //
+  // Keyed on the id and not on `user`: every photo action refreshes the profile,
+  // and re-seeding then would throw away edits that have not been saved yet.
   useEffect(() => {
     if (!user) return;
     setFirstName(user.firstName);
@@ -84,7 +87,8 @@ export default function ProfileSetupPage() {
         isCustomLocation: user.isCustomLocation,
       });
     }
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.userId]);
 
   const pictures = user?.pictures ?? [];
   const hasAvatar = pictures.some((picture) => picture.isProfilePicture);

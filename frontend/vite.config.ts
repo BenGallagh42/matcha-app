@@ -19,6 +19,13 @@ export default defineConfig({
     },
   },
 
+  optimizeDeps: {
+    // MapLibre loads its tile parser as a Web Worker. Vite's dev pre-bundling
+    // rewrites it into a file the browser cannot fetch, so the worker never
+    // starts, no tile is ever requested and the map stays blank without an error.
+    exclude: ['maplibre-gl'],
+  },
+
   server: {
     host: '0.0.0.0',
     port: 3000,

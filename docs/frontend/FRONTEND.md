@@ -145,6 +145,50 @@ so without this the badge would keep counting a message plainly on screen.
 | Realtime chat | `ChatPage` + `MessageThread` |
 | Notifications from any page | `NotificationBell` + `NotificationsContext` |
 
+## Bonus: the map
+
+Two of the subject's bonus features are built. The photo gallery has drag-and-drop upload with crop,
+rotate and filters in `PhotoManager` + `PhotoEditor`. The interactive map is a List / Map switch on
+`/browse`.
+
+**Why a switch rather than its own page.** The map has to show the same people as the list, filtered
+and sorted the same way. A separate page would mean a second copy of the filters, and two copies
+drift. The choice lives in the URL as `?view=map` like every other piece of browse state, but it is
+deliberately stripped out of the key the fetch depends on: switching view shows the results you
+already have a different way, and must not go back to the server for them.
+
+**Why the tiles are vector, and why they need no key.** Every free raster basemap with a calm style
+now demands an API key - CARTO stamps "API KEY REQUIRED" across the image and still answers 200.
+[OpenFreeMap](https://openfreemap.org/) serves vector tiles with no registration, no key and no
+request limit, which is the difference between a map that works on any machine and one that breaks
+when a key is missing at the defence. Vector also means crisp labels at every zoom, and a style we
+could tint if we wanted to.
+
+**Why MapLibre is driven directly.** A map is an imperative object that owns its own DOM. Wrapping
+it in React components means React and MapLibre both trying to own the same nodes. So React owns the
+container element and nothing inside it, and markers are rebuilt whole when the results change
+rather than diffed - one page of results is cheap to redraw, and a stale pin is worse than a
+redrawn one.
+
+**Two traps worth knowing about**, because both fail silently:
+
+- The props coming in must be stable. `viewer` was an object literal built in `BrowsePage` on every
+  render, so the effect that creates the map tore it down and rebuilt it on every render, and no
+  marker ever survived. The component now depends on the two numbers, not the object.
+- MapLibre parses tiles in a Web Worker. Vite's dev pre-bundling rewrote that worker into a file the
+  browser could not fetch, so no tile was ever requested and the map stayed blank **with no error in
+  the console**. Fixed with `optimizeDeps.exclude: ['maplibre-gl']` in `vite.config.ts`.
+
+**Why pins can be missing.** Coordinates are rounded to three decimals server-side, about 110 m,
+which is the "neighborhood" precision the subject asks for and keeps 500 people's exact addresses
+out of a response any signed-in user can read. A candidate without coordinates is counted in a
+message instead of being pinned at latitude zero.
+
+**Precise localisation** is a second, separate geolocation request: the profile is filled in with a
+coarse reading, while "Locate me precisely" asks with `enableHighAccuracy` and draws the accuracy
+radius it gets back. Each refusal reason gets its own message, because "location failed" tells the
+user nothing they can act on.
+
 ## Things worth being able to defend
 
 **Why sorting sends no `sortBy` for "Best match".** The server computes a composite score

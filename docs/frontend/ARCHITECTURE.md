@@ -9,9 +9,9 @@ Every folder and every file, with what it is for.
 | File | Role |
 | --- | --- |
 | `index.html` | The single HTML page. Loads the fonts and `main.tsx`; everything else is rendered by React |
-| `vite.config.ts` | Dev server and build. Holds the proxy that forwards `/api`, `/uploads` and `/ws` to the backend so the browser only ever sees one origin |
+| `vite.config.ts` | Dev server and build. Holds the proxy that forwards `/api`, `/uploads` and `/ws` to the backend so the browser only ever sees one origin, and the one `optimizeDeps.exclude` the map needs |
 | `tsconfig.json` | Strict TypeScript, plus the `@/*` alias that lets imports read `@/components/...` instead of `../../..` |
-| `package.json` | Dependencies and the `dev` / `build` / `typecheck` scripts |
+| `package.json` | Dependencies and the `dev` / `build` / `typecheck` scripts. `maplibre-gl` is the only one added for a bonus |
 | `Dockerfile` | Builds the dev container. Installs from the workspace root so `@matcha/shared` resolves |
 | `public/` | Served as-is. Holds `favicon.svg` |
 | `dist/` | Build output. Generated, never edited |
@@ -102,6 +102,7 @@ Three providers, mounted above the router in `App.tsx`.
 | `MessageThread.tsx` | The thread and the composer, with optimistic sending reconciled against the server's echo |
 | `NotificationBell.tsx` | The bell, its badge, and the panel that drops out of it |
 | `ConfirmDialog.tsx` | Confirmation before anything irreversible. Native `<dialog>`, so the browser handles the focus trap |
+| `UserMap.tsx` | The map bonus. MapLibre GL is driven directly rather than through a React wrapper, because the map owns its own DOM and letting React re-render it would fight the library |
 
 ## `src/lib/` - pure helpers, no React
 
