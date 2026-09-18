@@ -90,6 +90,7 @@ profiles, and the site must be usable on mobile with no console errors.
 **Frontend** — [docs/frontend/](docs/frontend/)
 
 - [FRONTEND.md](docs/frontend/FRONTEND.md) — architecture, state, routing, realtime
+- [ARCHITECTURE.md](docs/frontend/ARCHITECTURE.md) — every folder and file, and what each one is for
 - [DESIGN.md](docs/frontend/DESIGN.md) — design system, palette, accessibility
 
 ## Contributions
