@@ -42,6 +42,130 @@ src/
 | **Real-Time** | ws (Native WebSockets) | Bi-directional communication for live chat and events |
 | **Email** | Nodemailer | Transactional email dispatch via SMTP |
 
+## Database
+
+```mermaid
+erDiagram
+    users {
+        int id PK
+        varchar email UK
+        varchar pending_email
+        varchar username UK
+        varchar first_name
+        varchar last_name
+        varchar password_hash
+        boolean is_verified
+        timestamp created_at
+    }
+
+    profiles {
+        int user_id PK, FK
+        varchar gender
+        varchar sexual_preference
+        text biography
+        date birthdate
+        numeric fame_rating
+        numeric latitude
+        numeric longitude
+        varchar location_name
+        boolean is_custom_location
+        boolean is_online
+        timestamp last_seen
+    }
+
+    tags {
+        int id PK
+        varchar name UK
+    }
+
+    profile_tags {
+        int user_id PK, FK
+        int tag_id PK, FK
+    }
+
+    pictures {
+        int id PK
+        int user_id FK
+        varchar url
+        boolean is_profile_picture
+        timestamp created_at
+    }
+
+    likes {
+        int liker_id PK, FK
+        int liked_id PK, FK
+        timestamp created_at
+    }
+
+    views {
+        int id PK
+        int viewer_id FK
+        int viewed_id FK
+        timestamp created_at
+    }
+
+    blocks {
+        int blocker_id PK, FK
+        int blocked_id PK, FK
+        timestamp created_at
+    }
+
+    reports {
+        int id PK
+        int reporter_id FK
+        int reported_id FK
+        text reason
+        timestamp created_at
+    }
+
+    messages {
+        int id PK
+        int sender_id FK
+        int receiver_id FK
+        text content
+        boolean is_read
+        timestamp created_at
+    }
+
+    notifications {
+        int id PK
+        int user_id FK
+        int sender_id FK
+        varchar type
+        text message
+        boolean is_read
+        timestamp created_at
+    }
+
+    users ||--o{ profiles : "has"
+    users ||--o{ profile_tags : "tags"
+    tags ||--o{ profile_tags : "used in"
+    users ||--o{ pictures : "uploads"
+    users ||--o{ likes : "likes / liked by"
+    users ||--o{ views : "views / viewed by"
+    users ||--o{ blocks : "blocks / blocked by"
+    users ||--o{ reports : "reports / reported by"
+    users ||--o{ messages : "sends / receives"
+    users ||--o{ notifications : "receives"
+```
+- Built entirely on PostgreSQL using raw SQL queries and parameterized statements via `node-postgres` (No ORM allowed)
+- `ON DELETE CASCADE` used when an account is deleted, everything related to it gets deleted, preventing orphaned data.
+- `SERIAL` generates sequentials, auto-incrementing interger primary keys.
+- `NUMERIC(precision, scale)` is an exact precision data type for high-precision values/metrics, such as GPS coordinates.
+- `LATERAL` acts like a SQL `for` loop, allowing subqueries to reference previous tables to fetch latest message and unread count for each chat thread.
+- `COALESCE` checks a list of values, returns the first non-null value from left to right, providing fallback defaults for optional fields.
+- `CREATE INDEX` is an index to go straight to specific data instantly instead of scanning entire tables, optimizing hot path queries.
+
+## Seeding
+
+- [seed.ts](../../backend/src/db/seed.ts)
+- `@faker-js/faker` generates dataset instantly for development and evaluation.
+- 500 fully randomized user accounts and profiles centered around Bangkok coordinates (`13.70` to `13.80` latitude, `100.48` to `100.60` longitude).
+- *Tags*: 10 default common interest tags randomly assigned (2 to 4 tags per profile).
+- *Media*: 1 to 5 profile pictures per user via `picsum.photos` with designated profile pictures.
+- *Interactions*: 300 randomized profile views, 80 single-sided likes, reciprocal matches (with a 40% match probability), active chat message threads, user blocks, and moderation reports.
+- Executes inside a secure SQL transaction (`BEGIN`, `COMMIT`, `ROLLBACK`), allowing a complete database wipe and re-seed in under a second when paired with your custom `Makefile`.
+
 ## Security
 
 ### Passwords
@@ -185,35 +309,34 @@ src/
 
 ## Algorithms
 
-- [Harvesine](./HaversineFormula.md)
-- [MatchScore](./MatchScore.md)
-- [FameRating](./FameRating.md)
+- [Harvesine](./HaversineFormula.md) calculates the distance between two users.
+- [FameRating](./FameRating.md) is a dynamic popularity rating based on user interactions.
+- [MatchScore](./MatchScore.md) is our Weighted Sum Model
 
 ## Testing
 
 ```shell
-# in backend/
-
 # run all
 npm test
 
 # run single file
 npm test -- browsing.test.ts
 
-# run with details
-npm test -- --reporter verbose
-
 # run in watch mode (active development)
 npx vitest
 ```
 
-| File | Domain | Total (119) |
+Here is the updated testing table incorporating all 10 test files and the current total of 156 passing tests:
+
+| File | Domain | Total (156) |
 | --- | --- | --- |
 | [auth.test.ts](../../backend/test/unit/auth.test.ts) | Authentication & Passwords | 18 |
-| [browsing.test.ts](../../backend/test/unit/browsing.test.ts) | Discovery & Pagination | 14 |
+| [browsing.test.ts](../../backend/test/unit/browsing.test.ts) | Discovery & Pagination | 16 |
+| [errorHandler.test.ts](../../backend/test/unit/errorHandler.test.ts) | Centralized Error Handling | 28 |
 | [profiles.test.ts](../../backend/test/unit/profiles.test.ts) | Profile Security & Privacy | 14 |
 | [interactions.test.ts](../../backend/test/unit/interactions.test.ts) | Likes, Blocks & Moderation | 12 |
 | [system.test.ts](../../backend/test/unit/system.test.ts) | WebSockets, Chat & Security | 28 |
 | [algorithms.test.ts](../../backend/test/unit/algorithms.test.ts) | Pure Core Math | 20 |
 | [end-to-end.test.ts](../../backend/test/unit/end-to-end.test.ts) | System Integration Flows | 6 |
 | [parseParamId.test.ts](../../backend/test/unit/parseParamId.test.ts) | Parameter Strictness | 7 |
+| [todo.test.ts](../../backend/test/unit/todo.test.ts) | Last changes | 7 |
