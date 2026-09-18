@@ -64,6 +64,15 @@ export class ChatGateway {
           this.broadcastStatus(ws.userId, true);
         }
 
+        // Tell the newcomer who is already connected. Without this they only learn
+        // about people whose state changes after they arrive, so anyone already
+        // online stays offline on their screen forever.
+        for (const id of this.clients.keys()) {
+          if (id !== ws.userId) {
+            ws.send(JSON.stringify({ type: 'user_status', userId: id, isOnline: true }));
+          }
+        }
+
         ws.on('pong', () => {
           ws.isAlive = true;
         });
