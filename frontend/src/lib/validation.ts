@@ -59,7 +59,8 @@ export const PASSWORD_RULES: PasswordRule[] = [
 
 export function validatePassword(value: string): string | null {
   if (!value) return 'Choose a password.';
-  if (value.length > 100) return 'That password is too long (100 characters maximum).';
+  if (new TextEncoder().encode(value).length > 72)
+    return 'That password is too long (72 characters maximum).';
 
   const unmet = PASSWORD_RULES.filter((rule) => !rule.isMet(value));
   if (unmet.length > 0) {

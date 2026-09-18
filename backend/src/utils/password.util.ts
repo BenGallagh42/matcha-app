@@ -13,8 +13,11 @@ export function validatePasswordPolicy(password: string): PasswordValidationResu
     return { isValid: false, error: 'Password must be at least 8 characters long' };
   }
 
-  if (password.length > 100) {
-    return { isValid: false, error: 'Password cannot exceed 100 characters' };
+  // 72 bytes is bcrypt's own ceiling: it silently ignores everything past it, so
+  // a 100-character policy would accept two different passwords that hash the
+  // same. Refusing above the ceiling keeps the stored hash honest.
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    return { isValid: false, error: 'Password cannot exceed 72 characters' };
   }
 
   if (FORBIDDEN_PASSWORDS.has(password.toLowerCase())) {
