@@ -96,3 +96,12 @@ export async function handleGetProfileLikes(req: AuthenticatedRequest, res: Resp
   const likes = await profilesService.getProfileLikes(userId);
   res.json(likes);
 }
+
+export async function handleChangePassword(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> {
+  const { currentPassword, newPassword } = req.body ?? {};
+  await profilesService.changePassword(req.user!.userId, currentPassword, newPassword);
+  res.json({ message: 'Password updated successfully' });
+}

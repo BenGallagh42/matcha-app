@@ -75,3 +75,16 @@ export function setAvatar(pictureId: number): Promise<MessageResponse> {
 export function deletePicture(pictureId: number): Promise<MessageResponse> {
   return api.delete<MessageResponse>(`/api/profiles/me/pictures/${pictureId}`);
 }
+
+/**
+ * Changing your own password while signed in.
+ *
+ * The current one is required: the server refuses without it, so a borrowed
+ * session cannot lock the owner out of their account.
+ */
+export function changePassword(payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<MessageResponse> {
+  return api.put<MessageResponse>('/api/profiles/me/password', payload);
+}

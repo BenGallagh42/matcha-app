@@ -9,7 +9,7 @@
  */
 
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { SocketProvider } from '@/context/SocketContext';
 import { NotificationsProvider } from '@/context/NotificationsContext';
@@ -36,6 +36,16 @@ function ScrollToTop() {
     window.scrollTo(0, 0);
   }, [pathname]);
   return null;
+}
+
+/**
+ * Remounted per profile. The arrows change only the URL param, so without a key
+ * the page keeps its per-profile state — a like just sent, its notice, the block
+ * flag — and shows it on the next person.
+ */
+function UserProfileRoute() {
+  const { userId } = useParams<{ userId: string }>();
+  return <UserProfilePage key={userId} />;
 }
 
 /** Wraps a protected page in the header/main/footer shell. */
@@ -137,7 +147,7 @@ export default function App() {
                   path="/users/:userId"
                   element={
                     <Shell>
-                      <UserProfilePage />
+                      <UserProfileRoute />
                     </Shell>
                   }
                 />

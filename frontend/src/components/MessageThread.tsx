@@ -17,6 +17,8 @@ import { toMessage } from '@/api/chat.api';
 import { formatDayDivider, formatMessageTime, formatLastSeen } from '@/lib/time';
 import type { Message } from '@/types/ui.types';
 
+const MAX_MESSAGE = 2000;
+
 interface PendingMessage {
   /** Local only. Never sent, never confused with a server id. */
   localId: number;
@@ -235,7 +237,7 @@ export function MessageThread({
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
             rows={1}
-            maxLength={2000}
+            maxLength={MAX_MESSAGE}
             placeholder={`Message ${matchName}`}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-lg border border-line bg-surface px-3.5 py-2.5 text-base text-ink transition-colors duration-150 placeholder:text-stone/60 hover:border-stone/50"
           />
@@ -248,6 +250,13 @@ export function MessageThread({
             <PaperPlaneRightIcon size={18} weight="fill" aria-hidden="true" />
           </button>
         </div>
+
+        {/* Only near the ceiling: a counter over an empty chat box is noise. */}
+        {draft.length > MAX_MESSAGE - 200 && (
+          <p className="mt-1 text-right font-mono text-xs tabular-nums text-stone">
+            {draft.length}/{MAX_MESSAGE}
+          </p>
+        )}
       </form>
     </div>
   );

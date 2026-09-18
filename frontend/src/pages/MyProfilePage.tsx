@@ -8,9 +8,9 @@
  * complete — one form rather than two that drift apart.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EyeIcon, HeartIcon, PencilSimpleIcon, StarIcon, MapPinIcon } from '@phosphor-icons/react';
+import { EyeIcon, HeartIcon, InfoIcon, PencilSimpleIcon, StarIcon, MapPinIcon } from '@phosphor-icons/react';
 import * as profilesApi from '@/api/profiles.api';
 import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
@@ -78,6 +78,7 @@ export default function MyProfilePage() {
               <span className="flex items-center gap-1.5">
                 <StarIcon size={15} weight="fill" aria-hidden="true" />
                 Fame <span className="font-mono tabular-nums">{Math.round(user.fameRating)}</span>
+                <FameExplainer />
               </span>
             </p>
           </header>
@@ -199,6 +200,64 @@ export default function MyProfilePage() {
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * What the fame rating is, on demand.
+ *
+ * A button rather than a hover tooltip: there is no hover on a phone, and the
+ * subject's own fame rating is the one number on this page nobody can guess the
+ * meaning of.
+ */
+function FameExplainer() {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <span ref={container} className="relative inline-flex">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-label="How the fame rating works"
+        className="flex size-11 items-center justify-center rounded-full text-stone transition-colors duration-150 hover:text-ink"
+      >
+        <InfoIcon size={15} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <span
+          role="note"
+          className="absolute top-full left-1/2 z-40 mt-1 w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-line bg-surface p-3 text-left shadow-[0_16px_40px_-12px_rgba(28,35,33,0.28)]"
+        >
+          <span className="block text-sm font-medium text-ink">Your fame rating</span>
+          <span className="mt-1 block text-sm text-stone">
+            How visible you are on Matcha, from 0 to 100. It is public, and it is one of the three
+            things suggestions are ranked on, alongside distance and shared interests.
+          </span>
+          <span className="mt-2 block text-sm text-stone">
+            Everyone starts at 10. A profile visit adds 1, a like adds 5, and a match adds 10.
+          </span>
+        </span>
+      )}
+    </span>
   );
 }
 

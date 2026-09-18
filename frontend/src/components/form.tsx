@@ -28,6 +28,8 @@ interface FieldProps {
   /** Persistent guidance, shown whether or not there is an error. */
   hint?: string;
   error?: string;
+  /** Upper bound for a date field, so the picker greys out what is refused anyway. */
+  max?: string;
 }
 
 export function Field({
@@ -40,6 +42,7 @@ export function Field({
   autoComplete,
   hint,
   error,
+  max,
 }: FieldProps) {
   const [revealed, setRevealed] = useState(false);
 
@@ -63,6 +66,7 @@ export function Field({
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
           autoComplete={autoComplete}
+          max={max}
           aria-invalid={Boolean(error)}
           aria-describedby={[errorId, hintId].filter(Boolean).join(' ') || undefined}
           className={[

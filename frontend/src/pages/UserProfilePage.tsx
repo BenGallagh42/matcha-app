@@ -99,6 +99,8 @@ export default function UserProfilePage() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [reportReason, setReportReason] = useState('');
+  /** Reporting and blocking are separate actions; most people want both at once. */
+  const [blockWithReport, setBlockWithReport] = useState(true);
   /** Reflects a like made just now, since nothing is re-fetched after an action. */
   const [likeSentThisVisit, setLikeSentThisVisit] = useState(false);
   /** The profile payload carries no block flag, so it comes from the block list. */
@@ -508,7 +510,7 @@ export default function UserProfilePage() {
                     : setDialog('block')
                 }
                 disabled={busy}
-                className="ml-auto flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm text-stone transition-[transform,color] duration-150 hover:text-ink active:scale-[0.97] disabled:opacity-60"
+                className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 sm:ml-auto text-sm text-stone transition-[transform,color] duration-150 hover:text-ink active:scale-[0.97] disabled:opacity-60"
               >
                 <ProhibitIcon size={17} aria-hidden="true" />
                 {isBlocked ? 'Unblock' : 'Block'}
@@ -588,15 +590,28 @@ export default function UserProfilePage() {
         busy={busy}
         onCancel={() => setDialog(null)}
         onConfirm={() =>
-          void run(
-            () => interactionsApi.reportUser(profile.userId, reportReason.trim() || undefined),
-            'Report sent. Thank you.'
-          )
+          void run(async () => {
+            await interactionsApi.reportUser(profile.userId, reportReason.trim() || undefined);
+            if (blockWithReport) {
+              await interactionsApi.blockUser(profile.userId);
+              navigate('/browse', { replace: true });
+            }
+          }, blockWithReport ? undefined : 'Report sent. Thank you.')
         }
       >
         <label htmlFor="report-reason" className="mb-2 block">
           This goes to the moderators. Telling them what you noticed helps.
         </label>
+        <label className="mb-3 flex items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={blockWithReport}
+            onChange={(event) => setBlockWithReport(event.target.checked)}
+            className="size-4 accent-rose"
+          />
+          Block {profile.firstName} as well
+        </label>
+
         <textarea
           id="report-reason"
           value={reportReason}

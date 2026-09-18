@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import pool from '../../config/db';
 import { sendVerificationEmail } from '../../utils/mailer';
 import { calculateDistanceKm } from '../../utils/distance.util';
+import { comparePassword, hashPassword, validatePasswordPolicy } from '../../utils/password.util';
+import { AppError } from '../../utils/errors';
 
 export interface UserProfileData {
   userId: number;
@@ -354,4 +356,48 @@ export async function getProfileLikes(userId: number): Promise<InteractionUserSu
     avatarUrl: row.avatar_url,
     timestamp: row.timestamp,
   }));
+}
+
+/**
+ * Changing your own password while signed in (IV.2 requires registration details
+ * to stay editable). The current password is required so that a borrowed session
+ * cannot lock the owner out, and the new one goes through the same policy as
+ * registration rather than a looser one.
+ */
+export async function changePassword(
+  userId: number,
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+    throw new AppError('Both the current and the new password are required.', 400);
+  }
+
+  const policy = validatePasswordPolicy(newPassword);
+  if (!policy.isValid) {
+    throw new AppError(policy.error || 'That password does not meet the requirements.', 400);
+  }
+
+  const result = await pool.query<{ password_hash: string }>(
+    'SELECT password_hash FROM users WHERE id = $1',
+    [userId]
+  );
+  const row = result.rows[0];
+  if (!row) {
+    throw new AppError('Account not found.', 404);
+  }
+
+  const matches = await comparePassword(currentPassword, row.password_hash);
+  if (!matches) {
+    throw new AppError('Your current password is not correct.', 401);
+  }
+
+  if (await comparePassword(newPassword, row.password_hash)) {
+    throw new AppError('The new password has to be different from the current one.', 400);
+  }
+
+  await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
+    await hashPassword(newPassword),
+    userId,
+  ]);
 }

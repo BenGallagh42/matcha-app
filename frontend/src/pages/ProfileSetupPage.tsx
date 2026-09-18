@@ -22,6 +22,7 @@ import { validateEmail, validateName } from '@/lib/validation';
 import { TagInput } from '@/components/TagInput';
 import { LocationPicker, type SelectedLocation } from '@/components/LocationPicker';
 import { PhotoManager } from '@/components/PhotoManager';
+import { PasswordChange } from '@/components/PasswordChange';
 import type { Gender, SexualPreference } from '@/types/ui.types';
 
 const GENDERS: ReadonlyArray<{ value: Gender; label: string }> = [
@@ -278,6 +279,7 @@ export default function ProfileSetupPage() {
           type="date"
           value={birthdate}
           onChange={setBirthdate}
+          max={latestAllowedBirthdate()}
           hint="Shown as your age, never as the exact date."
           error={errors.birthdate}
         />
@@ -303,6 +305,12 @@ export default function ProfileSetupPage() {
           {isProfileComplete ? 'Save changes' : 'Save and start browsing'}
         </PrimaryButton>
       </form>
+
+      {/* Outside the form above: it saves to its own endpoint, and pressing Enter
+          in one must never submit the other. */}
+      <section className="mt-10 border-t border-line pt-8">
+        <PasswordChange />
+      </section>
     </div>
   );
 }

@@ -78,8 +78,9 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    // Enter and comma both commit, because both are what people reach for.
-    if (event.key === 'Enter' || event.key === ',') {
+    // Space commits too: the match score compares tag names for exact equality,
+    // so a multi-word tag can never match anyone and only pollutes the list.
+    if (event.key === 'Enter' || event.key === ',' || event.key === ' ') {
       event.preventDefault();
       addTag(draft);
       return;
@@ -129,7 +130,7 @@ export function TagInput({ value, onChange, error }: TagInputProps) {
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={handleKeyDown}
         onBlur={() => draft && addTag(draft)}
-        placeholder="Type an interest and press Enter"
+        placeholder="One word per interest, then space or Enter"
         aria-invalid={Boolean(error)}
         aria-describedby={error ? 'tags-error' : 'tags-hint'}
         className={[

@@ -102,7 +102,7 @@ export function NotificationBell() {
           // The page ground is near-white, so a white panel needs real elevation
           // to read as floating above it. The shadow is tinted with the ink hue
           // rather than plain black, which keeps it in the palette.
-          className="absolute right-0 z-50 mt-2 w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-surface shadow-[0_16px_40px_-12px_rgba(28,35,33,0.28)]"
+          className="fixed inset-x-4 z-50 mt-2 overflow-hidden rounded-xl border border-line bg-surface shadow-[0_16px_40px_-12px_rgba(28,35,33,0.28)] sm:absolute sm:inset-x-auto sm:right-0 sm:w-[23rem]"
         >
           <p className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">
             Notifications
