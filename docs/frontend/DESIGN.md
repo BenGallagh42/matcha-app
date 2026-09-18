@@ -80,6 +80,16 @@ something appearing out of nothing.
   from nothing.
 - Durations stay under 300ms. Transitions name their properties rather than using `all`.
 - Only `transform` and `opacity` are animated, so the work stays on the GPU.
+- Two keyframes exist, both entrances: `fade-in` for the confirmation dialog, and `dropdown-in`,
+  which grows from the trigger rather than from the centre because that is where it came from.
+
+## Controls that had to be rebuilt
+
+A native `<select>` takes CSS on the closed control and **none** on the open option list, which the
+operating system draws itself — so it can never match the panel it sits in. `Dropdown.tsx` replaces
+it, and the rebuild is only worth it if nothing is lost: arrows, Home, End, Enter, Escape, Tab,
+outside click, focus returned to the trigger, `role="listbox"` and `aria-activedescendant` are all
+there. Every option is 44px on a 320px screen.
 
 ## Responsive
 

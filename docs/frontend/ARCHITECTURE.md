@@ -1,7 +1,6 @@
 # Frontend file map
 
-Every folder and every file, with what it is for. Written so you can answer "what does this file
-do?" about any of them at the defence.
+Every folder and every file, with what it is for.
 
 ---
 
@@ -23,7 +22,7 @@ do?" about any of them at the defence.
 | --- | --- |
 | `main.tsx` | Mounts React into `#root`, inside `StrictMode` |
 | `App.tsx` | The provider stack and every route. Also `ScrollToTop`, which resets the scroll on each navigation, and `UserProfileRoute`, which keys the profile page by id so it remounts per person |
-| `index.css` | Tailwind import, the `@theme` design tokens (colours, fonts) and the `prefers-reduced-motion` rule. There is no `tailwind.config.js` — Tailwind 4 is configured in CSS |
+| `index.css` | Tailwind import, the `@theme` design tokens (colours, fonts), the two entrance keyframes and the `prefers-reduced-motion` rule. There is no `tailwind.config.js` — Tailwind 4 is configured in CSS |
 
 ---
 
@@ -33,7 +32,7 @@ One module per backend area, all going through a single request function.
 
 | File | Role |
 | --- | --- |
-| `client.ts` | **The only place `fetch` is called.** Prefixes the URL, builds the query string, attaches the JWT, and turns the backend's two error shapes into one `ApiError` carrying status, the request that failed, and field errors. Logs out centrally on a 401 |
+| `client.ts` | **The only place `fetch` is called.** Prefixes the URL, builds the query string, attaches the JWT, and turns the backend's two error shapes into one `ApiError` carrying status, the request that failed, and field errors. A 401 on a signed request means the token is dead, so it logs out centrally; a refusal for any other reason is a 403 and leaves the session alone |
 | `token.ts` | Reads and writes the JWT in `localStorage`. Its own module so `client.ts` and `AuthContext` can both use it without importing each other |
 | `auth.api.ts` | Register, verify email, login, request and confirm a password reset |
 | `profiles.api.ts` | Own profile, someone else's profile, update, photos, avatar, views, likes, change password |
@@ -86,6 +85,7 @@ Three providers, mounted above the router in `App.tsx`.
 | File | Role |
 | --- | --- |
 | `form.tsx` | `Field`, `Select`, `Textarea`, `PasswordChecklist`, `PrimaryButton`. Label above, error below wired with `aria-describedby`, 44px targets |
+| `Dropdown.tsx` | A styled listbox replacing the native `<select>`, whose option list the operating system draws and nothing can restyle. Keeps everything the native one gave for free: arrows, Home, End, Escape, outside click, focus returned to the trigger |
 | `TagInput.tsx` | Interests. Space, comma and Enter each commit a tag; suggestions come from the tags people actually use |
 | `LocationPicker.tsx` | GPS behind the browser prompt, a place search, and a built-in city list so coordinates are reachable with no network |
 | `PhotoManager.tsx` | Up to five photos: upload, choose the avatar, delete, with a warning before the last one goes |

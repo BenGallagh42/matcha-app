@@ -57,6 +57,12 @@ That is why no screen ever shows "something went wrong": the message always name
 calls a central handler that logs out once. It deliberately skips `/api/auth/*`, because login
 answers 401 for a wrong password and a failed login must not destroy an existing session.
 
+**Why that rule has no other exception.** It is a blanket rule on purpose: any endpoint that refuses
+a *valid* session for its own reasons answers **403**, not 401. The password change is the case that
+proves it — a wrong current password is a typo in a form, not a dead token, so it returns 403 and
+the user stays signed in. Fixing that in the client with a list of excused paths would have been a
+patch over a server that used the wrong status.
+
 **FormData gets no `Content-Type`.** The browser has to set its own multipart boundary; setting the
 header by hand breaks photo uploads.
 
@@ -109,6 +115,17 @@ them — an unknown or malformed frame is reported and skipped, never allowed to
 (token invalid) are permanent, so those log out instead of retrying — retrying would loop forever on
 a token that will never be accepted.
 
+**Presence is a snapshot plus a stream.** `user_status` only announces a *change*, so a browser that
+connects after someone else is already online would never hear about them and would show them
+offline forever. On connect the server now replays one `user_status` per person currently online.
+Same frame type, so the client needed no change: every surface that shows a dot — profile, chat
+header, conversation list — became correct at once.
+
+**A refused message says why and for how long.** The chat is rate-limited server-side. The refusal
+arrives as an `error` frame carrying `code: 'rate_limited'` and `retryAfterMs`, which is what makes a
+usable UI possible: the pending copies are cleared instead of being left at "Sending…" for a message
+the server will never echo, and the composer is disabled until the delay has passed.
+
 **A message that arrives for the thread you are already reading** triggers a history refetch, purely
 for its server-side read side-effect: the server only marks a thread read while serving its history,
 so without this the badge would keep counting a message plainly on screen.
@@ -120,6 +137,7 @@ so without this the badge would keep counting a message plainly on screen.
 | Register, verify by email, login, reset password | `pages/RegisterPage`, `VerifyEmailPage`, `LoginPage`, `ForgotPasswordPage`, `ResetPasswordPage` |
 | Logout from any page in one click | `AppShell` header and mobile tab bar |
 | Extended profile, 5 photos, tags, GPS | `ProfileSetupPage` + `PhotoManager`, `TagInput`, `LocationPicker` |
+| Change anything given at registration, password included | `ProfileSetupPage` + `PasswordChange` |
 | Fame rating, who viewed, who liked | `MyProfilePage` |
 | Suggestions ranked on three criteria | `BrowsePage` — sorting is a user override on top of the server's score |
 | Advanced search | `SearchPage` |
@@ -132,6 +150,16 @@ so without this the badge would keep counting a message plainly on screen.
 **Why sorting sends no `sortBy` for "Best match".** The server computes a composite score
 (45% distance, 35% shared tags, 20% fame). Sending an explicit `sortBy` overrides it with a
 single-field sort. So "Best match" deliberately sends nothing and lets the server's ranking stand.
+
+**Why the password change is its own `<form>`.** It posts to its own endpoint and asks for the
+current password. Nested inside the profile form it would be submitted by the profile's Save button,
+so an unrelated edit could change the password — and a password field cannot be edited by accident.
+
+**Why the sort control is not a `<select>`.** A native option list is drawn by the operating system
+and takes no CSS at all, which is why it looked nothing like the panel around it. It was replaced by
+a listbox that reimplements what the native one gave for free — arrows, Home, End, Enter, Escape,
+outside click, focus returned to the trigger. A dropdown that looks right but cannot be operated from
+the keyboard is worse than the ugly one.
 
 **Why the profile page never refetches after a like.** Fetching a profile records a visit
 server-side and feeds the target's fame rating. Refetching after every action would count phantom

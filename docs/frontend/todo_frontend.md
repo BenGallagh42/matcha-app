@@ -45,6 +45,10 @@ changes the password and invalidates the old one.
       Doubles as the edit screen, retitling itself once complete.
 - [x] First name, last name and email editable (IV.2). Email is only sent when it changed, because
       the backend re-verifies any address it receives.
+- [x] **Password change** (IV.2 again — the password is given at registration too). Its own
+      collapsible form, because it posts to its own endpoint and must not be submitted by the
+      profile's Save button. Asks for the current password, applies the registration policy, and
+      refuses a new password equal to the old one.
 - [x] Tag input with suggestions, shared with the search filter via `lib/tags.ts`.
 - [x] Photo manager — up to 5, JPEG/PNG/WebP, 5 MB, avatar choice, delete.
 - [x] Location — GPS behind the browser permission prompt, place search, and a built-in city list
@@ -72,6 +76,9 @@ changes the password and invalidates the old one.
 - [x] `/chat` and `/chat/:userId`, two panes from `lg` up.
 - [x] Sending over the socket, with the optimistic copy reconciled against the server's echo.
 - [x] The `error` frame surfaces as a message, never as a console error.
+- [x] **Spam limit.** A refusal clears the pending copies and disables the composer for exactly the
+      delay the server sent, instead of leaving messages at "Sending…" waiting for an echo that will
+      never come. 2000 characters maximum, counted only over the last 200.
 
 ## 6. Notifications and badges — done
 
@@ -84,7 +91,7 @@ changes the password and invalidates the old one.
 ## 7. Cross-browser — done
 
 - [x] **Firefox 155.** Scripted pass over all fourteen routes, signed out and signed in: every page
-      renders, the palette resolves (`bg-matcha` → `rgb(91, 127, 62)`), Fraunces loads, login and
+      renders, the palette resolves (`bg-matcha` → `rgb(88, 123, 60)`), Fraunces loads, login and
       its redirect work, the native `<dialog>` opens as a true modal and closes on Escape, and the
       mobile tab bar renders at 375px. **Zero console errors and zero warnings** across the run.
       Rendering is visually identical to Chromium.
@@ -113,3 +120,25 @@ exercisable while browsing, and both chat routes now return the same ISO timesta
 
 Two workarounds in the API layer are now no-ops and are kept as cheap guards: the
 duplicate-conversation filter and the timestamp normalisation in `chat.api.ts`.
+
+## 10. Bug sweep and polish — done
+
+From Tony's review pass, plus what testing with two browsers turned up.
+
+- [x] **Presence was wrong for whoever connected second.** `user_status` announces a change, so a
+      browser arriving after someone was already online never heard about them. The server now
+      replays a snapshot on connect. Same frame type, so every surface was fixed at once.
+- [x] **Long unbroken strings broke the layout**, first in the biography and then in chat. A flex or
+      grid child will not shrink below its content unless told to, so the fix is `break-words` plus
+      `min-w-0` on every ancestor between the text and the page.
+- [x] **Navigating kept the old scroll position.** Reset on pathname change, in `App.tsx`.
+- [x] **Walking the browse list** — arrows, keyboard and swipe move to the next profile. The page is
+      keyed by id, because React Router keeps a component mounted when only the parameter changes
+      and the previous profile's state was leaking into the next one.
+- [x] **The tag filter listed a hardcoded copy of the seed.** It now reads `GET /api/tags`, with a
+      search box and twelve chips at a time — showing every tag in the database is not a filter.
+- [x] `fade-in` had been referenced by `ConfirmDialog` since it was written and **never defined**, so
+      that animation had never once played.
+- [x] The sort control was a native `<select>`, whose option list no CSS can reach. Replaced by
+      `Dropdown.tsx`, keyboard support included.
+- [x] "Disconnect" renamed — next to a header with a logout button, it read as signing out.

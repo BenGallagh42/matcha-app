@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from 'react';
 import { getTags } from '@/api/tags.api';
+import { Dropdown } from '@/components/Dropdown';
 import { FunnelIcon, XIcon } from '@phosphor-icons/react';
 import type { BrowsingFilters, CandidateSortBy, SortOrder } from '@/types/ui.types';
 
@@ -148,14 +149,11 @@ export function BrowseFilters({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="sort-by" className="sr-only">
-          Sort by
-        </label>
-        <select
-          id="sort-by"
-          value={filters.sortBy ?? 'best'}
-          onChange={(event) => {
-            const value = event.target.value;
+        <Dropdown
+          label="Sort by"
+          value={(filters.sortBy ?? 'best') as CandidateSortBy | 'best'}
+          options={SORT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+          onChange={(value) => {
             if (value === 'best') {
               // Drop both, so the request carries no sort and the server ranks.
               onApply({ ...filters, sortBy: undefined, order: undefined });
@@ -165,14 +163,7 @@ export function BrowseFilters({
             // Carry the natural direction with the choice, so the label stays true.
             onApply({ ...filters, sortBy: chosen.value as CandidateSortBy, order: chosen.naturalOrder });
           }}
-          className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-stone/50"
-        >
-          {SORT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        />
 
         {filters.sortBy !== undefined && (
         <button

@@ -64,10 +64,13 @@ Seeded accounts all use the password `Password123!`, with emails of the form
 - Registration with email verification, login, password reset, logout from any page
 - Profile: gender, sexual orientation, biography, reusable interest tags, up to five photos with a
   chosen profile picture, GPS or manual location
+- Everything given at registration stays editable, the password included — changing it asks for the
+  current one
 - Suggestions ranked on a composite score over distance, shared tags and fame rating
 - Advanced search and sorting on age, location, fame rating and tags
 - Likes and matches, profile views, block and report
-- Realtime chat and notifications over a single WebSocket, with unread badges on every page
+- Realtime chat and notifications over a single WebSocket, with unread badges on every page and a
+  server-side send limit so a thread cannot be flooded
 
 ## Constraints
 

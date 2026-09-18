@@ -56,6 +56,16 @@ crash.
 - [ ] "Forgot your password" → same confirmation message whether or not the address exists
 - [ ] Open the reset link, set a new password → works; the **old** password no longer does
 
+Changing the password from `/profile/setup`:
+
+- [ ] A wrong current password is refused **and you stay signed in** — the page does not bounce you
+      to login
+- [ ] A new password that breaks the policy is refused with the reason, before any request is sent
+- [ ] The two new-password fields must match
+- [ ] Reusing the current password as the new one is refused
+- [ ] A correct change confirms, and the **new** password is the one that signs you back in
+- [ ] Your session in the other browser is still open — changing a password is not a logout
+
 ## 4. Extended profile
 
 - [ ] Gender, sexual orientation, biography, tags, birthdate all save
@@ -100,6 +110,9 @@ crash.
 - [ ] Clearing filters restores the full list
 - [ ] Refreshing the page keeps the filters (they live in the URL)
 - [ ] The browser's back button returns to the previous filter set
+- [ ] The tag filter offers tags **other people use**, searchable, not the whole table at once
+- [ ] The sort control opens with Enter, moves with the arrows, picks with Enter, closes with
+      Escape, and focus comes back to the button — it is not a native `<select>`
 
 ## 8. Search
 
@@ -159,6 +172,10 @@ Two browsers, both accounts matched.
 - [ ] The conversation list is ordered most recent first
 - [ ] An empty message cannot be sent
 - [ ] Opening `/chat/<someone you are not matched with>` shows the empty state, not an error
+- [ ] Send eleven messages as fast as you can → the eleventh is refused with a message saying how
+      long to wait, no message is left stuck on "Sending…", and the composer re-enables by itself
+- [ ] Paste 300 characters with no spaces → it wraps inside the bubble; the page does not scroll
+      sideways
 
 ## 13. Notifications
 
@@ -176,6 +193,10 @@ All five, each within 10 seconds and without reloading:
 ## 14. Presence (online / offline)
 
 - [ ] A logs in → B sees A as online
+- [ ] **A is already online when B logs in** → B still sees A as online, on the profile, the
+      conversation list and the chat header alike. This is the one that used to fail: a status frame
+      announces a *change*, so B needs a snapshot of who is already there
+- [ ] Both browsers agree — never "Online now" in one and "Offline" in the other
 - [ ] A logs out → B sees A offline with a last-seen time
 - [ ] A opens a **second tab** → still online, and **both tabs receive messages**
 - [ ] A closes one of the two tabs → still online, the other tab still receives
@@ -189,6 +210,8 @@ All five, each within 10 seconds and without reloading:
 - [ ] At 375px the bottom tab bar replaces the header nav, and every target is comfortably tappable
 - [ ] Chat becomes a single pane on mobile and two panes from 1024px up
 - [ ] The 404 page appears for an unknown URL, signed in and signed out
+- [ ] A biography of 400 characters with no spaces wraps instead of stretching the profile
+- [ ] Navigating to a new page starts at the top, not where the previous page was scrolled to
 
 ## 16. Error handling
 

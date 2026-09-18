@@ -46,6 +46,25 @@ body {
 }
 
 /*
+ * Entrances start at 0.95, never at 0: nothing in the real world appears out of
+ * nothing. Both were referenced before they existed, so the dialog never
+ * actually animated.
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
+}
+
+/*
  * Reduced motion means gentler, not none: colour and opacity still convey state,
  * only movement is removed.
  */
