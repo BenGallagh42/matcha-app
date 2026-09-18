@@ -117,7 +117,10 @@ export default function ChatPage() {
   const active = conversations?.find((conversation) => conversation.matchUserId === activeId);
 
   return (
-    <div className="flex flex-col gap-6">
+    // Kept narrower than the rest of the app on purpose: message bubbles are sized
+    // as a share of the thread, so a full-width thread on a wide screen would run
+    // lines far past what is comfortable to read.
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className={activeId !== null ? 'hidden lg:block' : undefined}>
         <h1 className="font-display text-3xl font-medium text-ink">Messages</h1>
         <p className="mt-2 text-sm text-stone">

@@ -203,7 +203,7 @@ export default function SearchPage() {
       )}
 
       {searched && loading && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {Array.from({ length: 8 }, (_, index) => (
             <li key={index}>
               <CandidateCardSkeleton />
@@ -231,7 +231,7 @@ export default function SearchPage() {
       )}
 
       {searched && !loading && !error && results && results.length > 0 && (
-        <ul className="grid auto-rows-min grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid auto-rows-min grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {results.map((candidate) => (
             <li key={candidate.id}>
               <CandidateCard

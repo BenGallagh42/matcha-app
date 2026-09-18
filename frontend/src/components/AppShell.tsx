@@ -143,7 +143,7 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4">
+      <div className="mx-auto flex h-16 max-w-[100rem] items-center justify-between gap-6 px-4">
         <div className="flex items-center gap-8">
           <Wordmark />
           <DesktopNav />
@@ -196,7 +196,7 @@ function Footer() {
     // The extra bottom padding on mobile clears the fixed tab bar, which would
     // otherwise sit on top of this text.
     <footer className="mt-auto border-t border-line bg-surface px-4 pt-10 pb-24 md:pb-10">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8">
+      <div className="mx-auto flex max-w-[100rem] flex-col gap-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-xs">
             <p className="font-display text-2xl leading-none font-semibold text-matcha-deep">
@@ -238,7 +238,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Header />
 
       {/* pb-20 on mobile keeps content clear of the fixed tab bar. */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-20 md:pb-12">{children}</main>
+      <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 pt-8 pb-20 md:pb-12">{children}</main>
 
       <Footer />
       <MobileTabBar />
