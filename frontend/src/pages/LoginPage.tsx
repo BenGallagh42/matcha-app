@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -71,9 +71,16 @@ export default function LoginPage() {
   // whole-form problem and goes above the button.
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : null;
   const formError = error && !fieldErrors ? error.message : null;
-  // The server cannot say "that account uses 42" without telling anyone which
-  // addresses are registered, so the reminder lives here, after every refusal.
-  const wrongCredentials = error instanceof ApiError && error.status === 401;
+  // The server names a 42 account with code "use_42"; then its message says it all.
+  const uses42 = error instanceof ApiError && error.code === 'use_42';
+  // Until the backend sends that code, every refusal carries a reminder instead.
+  const wrongCredentials = error instanceof ApiError && error.status === 401 && !uses42;
+
+  // The password field is useless for that account, so the fix gets the focus.
+  const fortyTwoLink = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (uses42) fortyTwoLink.current?.focus();
+  }, [uses42]);
 
   return (
     <AuthLayout>
@@ -133,8 +140,15 @@ export default function LoginPage() {
 
       {/* A plain link, not a router Link: the backend answers with a redirect to 42. */}
       <a
+        ref={fortyTwoLink}
         href="/api/auth/42"
-        className="mt-4 flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink transition-[transform,border-color] duration-150 hover:border-stone/50 active:scale-[0.97]"
+        className={[
+          'mt-4 flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border px-4 text-sm font-medium text-ink',
+          'transition-[transform,border-color,background-color] duration-150 active:scale-[0.97]',
+          uses42
+            ? 'border-matcha bg-matcha-soft ring-2 ring-matcha/25'
+            : 'border-line bg-surface hover:border-stone/50',
+        ].join(' ')}
       >
         <span
           aria-hidden="true"

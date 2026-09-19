@@ -72,9 +72,10 @@ export function PasswordChange() {
           : err instanceof Error
             ? err.message
             : 'Your password could not be changed.';
-      // Someone who signed up with 42 often types their 42 password here.
+      // Someone who signed up with 42 often types their 42 password here. Once the
+      // server names that case with "use_42", its own message is enough.
       setFormError(
-        err instanceof ApiError && err.status === 403
+        err instanceof ApiError && err.status === 403 && err.code !== 'use_42'
           ? `${message} If you created your account with 42, it has no Matcha password: your 42 password is never shared with us.`
           : message
       );

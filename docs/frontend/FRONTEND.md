@@ -169,10 +169,15 @@ so someone typing it into our forms is the case to design for:
 - the login page adds a line pointing at the 42 button after every refused password;
 - the reset page says there is nothing to reset for a 42 account.
 
-**Why the server does not just say "this account uses 42".** It would tell anyone which addresses
-are registered: type an email, read the answer. So the server keeps its generic refusal, and the
-reminder lives on the page, shown to everyone. The reset flow tells the truth in the email instead,
-which only the owner of the inbox reads.
+**The server names that case with a code.** A refused login for a 42 account comes back as
+`{ error, code: "use_42" }`; `client.ts` keeps `code` on the `ApiError`, and the login page shows the
+message, highlights the 42 button and moves the focus to it - the password field is useless for
+that account. Saying this does not reveal who is registered any more than the app already does:
+registration answers "Email or username is already taken", as every sign-up form must. Until the
+backend sends the code, the page adds a reminder about the 42 button after every refused password.
+
+**The reset page still answers the same way for everyone.** That choice predates 42 and stays: the
+email tells a 42 account the truth, and only the owner of the inbox reads it.
 
 **A refused session now says so.** When the server rejects a stored token - expired, or forged - the
 app lands on `/login`. It used to arrive there with no word of explanation. A flag in

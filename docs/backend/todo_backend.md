@@ -72,16 +72,26 @@ The frontend side is done. What it needs from you:
    hash. Together with `fortytwo_id` from point 2, that is how the server knows.
 2. `GET /api/profiles/me` returns `hasPassword: boolean`. The frontend already reads it: `false`
    replaces the change-password form with an explanation.
-3. Password login on such an account: keep answering "Invalid credentials", exactly as for a wrong
-   password. Anything more specific tells anyone which addresses are registered. The login page
-   already adds a line pointing at the 42 button after every refusal.
+3. Password login on such an account: answer 401 with its own message **and a code**:
+
+   ```json
+   { "error": "This account was created with 42. Use Sign in with 42.", "code": "use_42" }
+   ```
+
+   The frontend already reads `code`: it shows your message, highlights the 42 button and moves
+   the focus there. I first argued for keeping the generic "Invalid credentials" so the login
+   would not reveal who is registered - that was wrong: `POST /api/auth/register` already answers
+   "Email or username is already taken", so anyone can check an address today. The specific
+   message costs nothing more. Tell me when it ships: I then remove the reminder the login page
+   currently adds after every refused password, which becomes noise for normal accounts.
 4. Forgot password on such an account: the same HTTP answer as today, but the **email** says the
    account signs in with 42 and has no password to reset, with no link. Only the owner of the inbox
    learns it, which keeps the page from revealing who is registered.
 5. `confirm-password-reset` refuses to set a password on such an account, in case a link predates
    the change.
 6. `PUT /me/password` on such an account: 403 with "This account signs in with 42 and has no Matcha
-   password to change." The form is already hidden; this is the server not trusting the client.
+   password to change." and `"code": "use_42"`. The form is already hidden; this is the server not
+   trusting the client.
 7. After point 2's fix, a new 42 user whose login is already a Matcha username will hit
    `users_username_key`. Pick a free name instead (`login`, `login_42`, `login_42_2`...): today the
    Postgres error text would travel through `?error=` and appear on the login page word for word.
