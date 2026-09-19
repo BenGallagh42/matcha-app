@@ -136,13 +136,13 @@ describe('Authentication Domain', () => {
     });
 
     it('checks that passwords without an uppercase letter are rejected', () => {
-      const result = validatePasswordPolicy('password123!');
+      const result = validatePasswordPolicy('alllowercase123!');
       expect(result.isValid).toBe(false);
       expect(result.error).toContain('uppercase');
     });
 
     it('checks that passwords without a lowercase letter are rejected', () => {
-      const result = validatePasswordPolicy('PASSWORD123!');
+      const result = validatePasswordPolicy('ALLUPPERCASE123!');
       expect(result.isValid).toBe(false);
       expect(result.error).toContain('lowercase');
     });
@@ -173,6 +173,18 @@ describe('Authentication Domain', () => {
       expect(await comparePassword(raw, hash)).toBe(true);
       expect(await verifyPassword(raw, hash)).toBe(true);
       expect(await comparePassword('WrongP@ssword1', hash)).toBe(false);
+    });
+
+    it('checks that decorated or leet-speak common passwords (e.g. Password123!) are rejected', () => {
+      const result = validatePasswordPolicy('Password123!');
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('too common');
+    });
+
+    it('checks that decorated qwerty (e.g. Qwerty123!) is rejected', () => {
+      const result = validatePasswordPolicy('Qwerty123!');
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('too common');
     });
   });
 });

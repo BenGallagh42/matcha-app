@@ -37,6 +37,11 @@ export const env = {
   SMTP_PASS: required('SMTP_PASS'),
   SMTP_FROM: process.env.SMTP_FROM?.trim() || required('SMTP_USER'),
 
+  // 42 OAuth
+  FORTYTWO_CLIENT_ID: required('FORTYTWO_CLIENT_ID'),
+  FORTYTWO_CLIENT_SECRET: required('FORTYTWO_CLIENT_SECRET'),
+  FORTYTWO_CALLBACK_URL: required('FORTYTWO_CALLBACK_URL'),
+
   // Application URLs
   BACKEND_URL: required('BACKEND_URL'),
   FRONTEND_URL: required('FRONTEND_URL'),

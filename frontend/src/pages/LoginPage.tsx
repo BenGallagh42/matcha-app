@@ -74,6 +74,21 @@ export default function LoginPage() {
         </PrimaryButton>
       </form>
 
+        <div className="mt-6">
+        <div className="relative flex py-2 items-center">
+          <div className="flex-grow border-t border-line"></div>
+          <span className="flex-shrink mx-4 text-xs text-stone uppercase">or</span>
+          <div className="flex-grow border-t border-line"></div>
+        </div>
+        <a
+          href="http://localhost:5000/api/auth/42"
+          // href="http://10.13.5.2:5000/api/auth/42"
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800"
+        >
+          Sign in with 42 Intra
+        </a>
+      </div>
+
       <p className="mt-4 text-sm">
         <Link
           to="/forgot-password"

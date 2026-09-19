@@ -112,19 +112,19 @@ status: status-container status-endpoints status-database status-users status-cu
 
 status-container:
 	@echo ""
-	@echo "----------------------------------------------------------------------------------"
-	@printf "%-20s | %-30s | %s\n" "CONTAINER" "STATUS" "PORTS"
-	@echo "----------------------------------------------------------------------------------"
+	@echo "----------------------------------------------------------------------------------------------------"
+	@printf "%-20s | %-12s | %-30s | %s\n" "CONTAINER" "STATE" "STATUS" "PORTS"
+	@echo "----------------------------------------------------------------------------------------------------"
 	@docker ps -a --filter "name=matcha" --format "{{.Names}}|{{.Status}}|{{.Ports}}" 2>/dev/null | while IFS='|' read -r name status ports; do \
 		clean_ports=$$(echo "$$ports" | sed -E 's/0\.0\.0\.0:/localhost:/g' | sed -E 's/->[0-9]+\/tcp//g' | sed -E 's/\[::\]://g'); \
 		[ -z "$$clean_ports" ] && clean_ports="None (Internal)"; \
 		if echo "$$status" | grep -q "Up"; then \
-			printf "%-20s | $(GREEN)%-30s$(RESET) | %s\n" "$$name" "$$status" "$$clean_ports"; \
+			printf "%-20s | $(GREEN)%-12s$(RESET) | %-30s | %s\n" "$$name" "ONLINE" "$$status" "$$clean_ports"; \
 		else \
-			printf "%-20s | $(RED)%-30s$(RESET) | %s\n" "$$name" "$$status" "$$clean_ports"; \
+			printf "%-20s | $(RED)%-12s$(RESET) | %-30s | %s\n" "$$name" "OFFLINE" "$$status" "$$clean_ports"; \
 		fi; \
 	done
-	@echo "----------------------------------------------------------------------------------\n"
+	@echo "----------------------------------------------------------------------------------------------------\n"
 
 status-endpoints:
 	@echo ""
@@ -134,7 +134,6 @@ status-endpoints:
 	@echo "  MailHog UI:     $(BLUE)http://localhost:$${MAILHOG_PORT:-8025}$(RESET)\n"
 
 status-database:
-	@echo ""
 	@echo "  Users Total:       $$(docker exec $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME) -t -c "SELECT count(*) FROM users;" 2>/dev/null || echo "0")"
 	@echo "  Verified Users:    $$(docker exec $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME) -t -c "SELECT count(*) FROM users WHERE is_verified = true;" 2>/dev/null || echo "0")"
 	@echo "  Profiles Total:    $$(docker exec $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME) -t -c "SELECT count(*) FROM profiles;" 2>/dev/null || echo "0")"
@@ -143,7 +142,6 @@ status-database:
 	@echo "  Database Size:     $$(docker exec $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME) -t -c "SELECT pg_size_pretty(pg_database_size('$(DB_NAME)'));" 2>/dev/null | tr -d ' ' || echo "0 KB")\n"
 
 status-users:
-	@echo ""
 	@for uid in 42; do \
 		echo "  $(BLUE)[#$$uid] User Profile Summary:$(RESET)"; \
 		echo "    • Username:     $$(docker exec $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME) -t -c "SELECT username FROM users WHERE id = $$uid;" 2>/dev/null | xargs)"; \
@@ -152,7 +150,6 @@ status-users:
 	done
 
 status-curl:
-	@echo ""
 	@DB_USER_NAME=$$(docker exec $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME) -t -c "SELECT username FROM users WHERE id = 42;" 2>/dev/null | xargs); \
 	TOKEN=$$(curl -s -X POST http://localhost:5000/api/auth/login -H "Content-Type: application/json" -d "{\"username\": \"$$DB_USER_NAME\", \"password\": \"Password123!\"}" | jq -r '.token // empty'); \
 	if [ -n "$$TOKEN" ] && [ "$$TOKEN" != "null" ]; then \

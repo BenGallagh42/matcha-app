@@ -168,3 +168,106 @@ export async function confirmPasswordReset(token: string, newPassword: string): 
     [passwordHash, userId]
   );
 }
+
+export async function authenticateWith42(code: string): Promise<{ token: string; user: { id: number; username: string; email: string } }> {
+  // exchanges code for access token using validated env
+  const tokenResponse = await fetch('https://api.intra.42.fr/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: env.FORTYTWO_CLIENT_ID,
+      client_secret: env.FORTYTWO_CLIENT_SECRET,
+      code,
+      redirect_uri: env.FORTYTWO_CALLBACK_URL,
+    }),
+  });
+
+  if (!tokenResponse.ok) {
+    throw new Error('Failed to obtain access token from 42 Intra');
+  }
+
+  const tokenData = (await tokenResponse.json()) as { access_token: string };
+
+  // fetches user profile from 42 Intra
+  const userResponse = await fetch('https://api.intra.42.fr/v2/me', {
+    headers: { Authorization: `Bearer ${tokenData.access_token}` },
+  });
+
+  if (!userResponse.ok) {
+    throw new Error('Failed to fetch user profile from 42 Intra');
+  }
+
+  const intraUser = (await userResponse.json()) as {
+    login: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+  };
+
+  // matches strictly by 42 username first
+  let userResult = await pool.query(
+    'SELECT id, username, email FROM users WHERE username = $1',
+    [intraUser.login]
+  );
+
+  let user = userResult.rows[0];
+
+  if (!user) {
+    // checks if email is already registered
+    const emailResult = await pool.query(
+      'SELECT id, username, email FROM users WHERE email = $1',
+      [intraUser.email]
+    );
+
+    if (emailResult.rows.length > 0) {
+      throw new Error('An account with this email already exists. Please log in with your password.');
+    }
+
+    // creates new user
+    const randomPassword = crypto.randomBytes(16).toString('hex');
+    const passwordHash = await hashPassword(randomPassword);
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const newUserRes = await client.query<{ id: number; email: string; username: string }>(
+        `INSERT INTO users (email, username, first_name, last_name, password_hash, is_verified)
+         VALUES ($1, $2, $3, $4, $5, TRUE)
+         RETURNING id, email, username`,
+        [intraUser.email, intraUser.login, intraUser.first_name, intraUser.last_name, passwordHash]
+      );
+
+      user = newUserRes.rows[0];
+
+      await client.query(
+        `INSERT INTO profiles (user_id, gender, sexual_preference, biography)
+         VALUES ($1, $2, $3, $4)`,
+        [user.id, null, 'bisexual', '']
+      );
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  const token = jwt.sign(
+    { userId: user.id, username: user.username },
+    env.JWT_SECRET,
+    { expiresIn: '24h' }
+  );
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+    },
+  };
+}

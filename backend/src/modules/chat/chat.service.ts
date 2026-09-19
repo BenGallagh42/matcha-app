@@ -24,6 +24,11 @@ export async function checkMutualMatch(userId1: number, userId2: number): Promis
 }
 
 export async function sendMessage(senderId: number, receiverId: number, content: string): Promise<MessageRow> {
+  const trimmedContent = content.trim();
+  if (trimmedContent.length > 2000) {
+    throw new Error('Message content cannot exceed 2000 characters.')
+  }
+
   const isMatched = await checkMutualMatch(senderId, receiverId);
   if (!isMatched) {
     throw new Error('Chat restricted: You can only message mutual matches.');

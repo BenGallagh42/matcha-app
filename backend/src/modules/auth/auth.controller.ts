@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { validateRegisterPayload, validateLoginPayload, validateForgotPasswordPayload, validateResetPasswordPayload } from '../../validators/auth.validators';
 import * as authService from './auth.service';
+import { env } from '../../config/env'
 
 function getErrorMessage(err: unknown, defaultMessage: string): string {
   if (err instanceof Error) {
@@ -86,5 +87,28 @@ export async function handleConfirmPasswordReset(req: Request, res: Response): P
     res.json({ message: 'Password reset successfully. You can now log in.' });
   } catch (err: unknown) {
     res.status(400).json({ error: getErrorMessage(err, 'Invalid or expired token') });
+  }
+}
+
+export async function redirectTo42(req: Request, res: Response): Promise<void> {
+  const clientId = env.FORTYTWO_CLIENT_ID;
+  const redirectUri = encodeURIComponent(env.FORTYTWO_CALLBACK_URL);
+  const authUrl = `https://api.intra.42.fr/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code`;
+  res.redirect(authUrl);
+}
+
+export async function handle42Callback(req: Request, res: Response): Promise<void> {
+  const clientBase = env.FRONTEND_URL;
+  try {
+    const code = req.query.code as string;
+    if (!code) {
+      res.status(400).json({ error: 'Authorization code is required' });
+      return;
+    }
+
+    const result = await authService.authenticateWith42(code);
+    res.redirect(`${clientBase}/auth/success?token=${result.token}`);
+  } catch (err: unknown) {
+    res.redirect(`${clientBase}/login?error=${encodeURIComponent(getErrorMessage(err, '42 authentication failed'))}`);
   }
 }
