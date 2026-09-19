@@ -163,6 +163,16 @@ export class ChatGateway {
           return;
         }
 
+        if (trimmedContent.length > 2000) {
+          sender.send(
+            JSON.stringify({
+              type: 'error',
+              message: 'Message is too long (max 2000 characters',
+            })
+          );
+          return;
+        }
+
         const retryAfterMs = this.isSendingTooFast(sender.userId);
         if (retryAfterMs !== null) {
           // The code lets the client tell this apart from other refusals, and the
