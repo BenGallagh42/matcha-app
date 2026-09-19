@@ -13,7 +13,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { SocketProvider } from '@/context/SocketContext';
 import { NotificationsProvider } from '@/context/NotificationsContext';
-import { AppShell } from '@/components/AppShell';
+import { AppShell, PublicShell } from '@/components/AppShell';
 import { AnonymousOnlyRoute, ProtectedRoute } from '@/components/ProtectedRoute';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import LoginPage from '@/pages/LoginPage';
@@ -54,23 +54,17 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The 404 is reachable signed in or signed out. Showing the full navigation and a
- * "Log out" button to someone who was never logged in makes no sense, so the
- * shell only wraps it when there is actually a session.
+ * The 404 is reachable signed in or signed out, and gets a header, a main and a
+ * footer either way. Only the contents differ: showing the full navigation and a
+ * "Log out" button to someone who was never logged in makes no sense.
  */
 function NotFoundRoute() {
   const { isAuthenticated } = useAuth();
-  if (isAuthenticated) {
-    return (
-      <Shell>
-        <NotFoundPage />
-      </Shell>
-    );
-  }
+  const Frame = isAuthenticated ? Shell : PublicShell;
   return (
-    <div className="mx-auto w-full max-w-6xl px-4">
+    <Frame>
       <NotFoundPage />
-    </div>
+    </Frame>
   );
 }
 

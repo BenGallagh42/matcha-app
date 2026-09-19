@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 /** The whisk: a fan of tines over the rings of the bowl. Purely decorative, hidden from AT. */
-function ChasenMark({ className = '' }: { className?: string }) {
+export function ChasenMark({ className = '' }: { className?: string }) {
   const tines = Array.from({ length: 48 }, (_, index) => {
     const angle = (index / 48) * Math.PI * 2;
     // Alternating lengths give the fan the irregular density of real bamboo.
