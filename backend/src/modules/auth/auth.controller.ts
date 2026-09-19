@@ -91,14 +91,28 @@ export async function handleConfirmPasswordReset(req: Request, res: Response): P
 }
 
 export async function redirectTo42(req: Request, res: Response): Promise<void> {
+  const clientBase = env.FRONTEND_URL;
   const clientId = env.FORTYTWO_CLIENT_ID;
-  const redirectUri = encodeURIComponent(env.FORTYTWO_CALLBACK_URL);
+  const callbackUrl = env.FORTYTWO_CALLBACK_URL;
+
+  if (!clientId || !callbackUrl || !env.FORTYTWO_CLIENT_SECRET) {
+    res.redirect(`${clientBase}/login?error=${encodeURIComponent('42 authentication is not configured on this server')}`);
+    return;
+  }
+
+  const redirectUri = encodeURIComponent(callbackUrl);
   const authUrl = `https://api.intra.42.fr/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code`;
   res.redirect(authUrl);
 }
 
 export async function handle42Callback(req: Request, res: Response): Promise<void> {
   const clientBase = env.FRONTEND_URL;
+
+  if (!env.FORTYTWO_CLIENT_ID || !env.FORTYTWO_CLIENT_SECRET || !env.FORTYTWO_CALLBACK_URL) {
+    res.redirect(`${clientBase}/login?error=${encodeURIComponent('42 authentication is not configured on this server')}`);
+    return;
+  }
+
   try {
     const code = req.query.code as string;
     if (!code) {
