@@ -28,6 +28,7 @@ import ChatPage from '@/pages/ChatPage';
 import SearchPage from '@/pages/SearchPage';
 import MyProfilePage from '@/pages/MyProfilePage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import AuthSuccessPage from '@/pages/AuthSuccessPage';
 
 /** Every route change starts at the top; the browser would otherwise keep the previous scroll. */
 function ScrollToTop() {
@@ -159,6 +160,11 @@ export default function App() {
                     </Shell>
                   }
                 />
+              </Route>
+              <Route element={<AnonymousOnlyRoute />}>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/auth/success" element={<AuthSuccessPage />} />
               </Route>
 
               <Route path="/" element={<Navigate to="/browse" replace />} />
