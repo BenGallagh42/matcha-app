@@ -13,6 +13,7 @@ CREATE TABLE users (
     verification_token_expires_at TIMESTAMP,
     reset_token VARCHAR(255),
     reset_token_expires_at TIMESTAMP,
+    fortytwo_id BIGINT UNIQUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
