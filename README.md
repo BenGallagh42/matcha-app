@@ -84,11 +84,9 @@ profiles, and the site must be usable on mobile with no console errors.
 **Backend** - [docs/backend/](docs/backend/)
 
 - [BACKEND.md](docs/backend/BACKEND.md) - architecture and design decisions
-- [ENDPOINTS.md](docs/backend/ENDPOINTS.md) - the HTTP API
-- [MATCHING.md](docs/backend/MATCHING.md) - how suggestions are ranked, with
+- [FameRating.md](docs/backend/FameRating.md) - how suggestions are ranked, with
   [MatchScore.md](docs/backend/MatchScore.md), [FameRating.md](docs/backend/FameRating.md) and
   [HaversineFormula.md](docs/backend/HaversineFormula.md) for the individual algorithms
-- [DEVOPS.md](docs/backend/DEVOPS.md) - containers and tooling
 
 **Frontend** - [docs/frontend/](docs/frontend/)
 

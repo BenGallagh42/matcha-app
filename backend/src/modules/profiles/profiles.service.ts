@@ -35,7 +35,6 @@ export async function getProfileByUserId(
   userId: number,
   viewerId?: number
 ): Promise<UserProfileData | null> {
-  // Item 3: Check if target user has blocked the viewer (One-directional block check)
   if (viewerId !== undefined && viewerId !== userId) {
     const blockCheck = await pool.query(
       `SELECT 1 FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`,
@@ -358,12 +357,6 @@ export async function getProfileLikes(userId: number): Promise<InteractionUserSu
   }));
 }
 
-/**
- * Changing your own password while signed in (IV.2 requires registration details
- * to stay editable). The current password is required so that a borrowed session
- * cannot lock the owner out, and the new one goes through the same policy as
- * registration rather than a looser one.
- */
 export async function changePassword(
   userId: number,
   currentPassword: string,
@@ -389,8 +382,6 @@ export async function changePassword(
 
   const matches = await comparePassword(currentPassword, row.password_hash);
   if (!matches) {
-    // 403, not 401: the session is valid, it is the typed password that is wrong.
-    // A 401 here would tell the client its token is dead and log the user out.
     throw new AppError('Your current password is not correct.', 403);
   }
 

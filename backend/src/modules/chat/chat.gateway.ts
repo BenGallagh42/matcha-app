@@ -26,10 +26,6 @@ const MESSAGE_LIMIT = 10;
 export class ChatGateway {
   private wss: WebSocketServer;
   private clients: Map<number, Set<AuthenticatedSocket>> = new Map();
-  /**
-   * Timestamps only - no message content. Per account, this answers "how many
-   * messages in the last few seconds" for the rate limit below.
-   */
   private recentSendTimestamps: Map<number, number[]> = new Map();
 
   constructor(server: HttpServer) {
@@ -73,9 +69,6 @@ export class ChatGateway {
           this.broadcastStatus(ws.userId, true);
         }
 
-        // Tell the newcomer who is already connected. Without this they only learn
-        // about people whose state changes after they arrive, so anyone already
-        // online stays offline on their screen forever.
         for (const id of this.clients.keys()) {
           if (id !== ws.userId) {
             ws.send(JSON.stringify({ type: 'user_status', userId: id, isOnline: true }));
@@ -103,8 +96,6 @@ export class ChatGateway {
 
               if (sockets.size === 0) {
                 this.clients.delete(ws.userId);
-                // Drops their rate-limit timestamps, not their messages: those
-                // live in the database and are untouched.
                 this.recentSendTimestamps.delete(ws.userId);
                 await chatService.updateUserOnlineStatus(ws.userId, false);
                 this.broadcastStatus(ws.userId, false);
@@ -130,10 +121,6 @@ export class ChatGateway {
     }, 30000);
   }
 
-  /**
-   * Sliding window over the last few seconds, per account rather than per socket
-   * so opening a second tab does not double the allowance.
-   */
   private isSendingTooFast(userId: number): number | null {
     const now = Date.now();
     const recent = (this.recentSendTimestamps.get(userId) ?? []).filter((at) => now - at < MESSAGE_WINDOW_MS);
@@ -165,8 +152,6 @@ export class ChatGateway {
 
         const retryAfterMs = this.isSendingTooFast(sender.userId);
         if (retryAfterMs !== null) {
-          // The code lets the client tell this apart from other refusals, and the
-          // delay lets it hold the composer for exactly as long as it needs to.
           sender.send(
             JSON.stringify({
               type: 'error',
