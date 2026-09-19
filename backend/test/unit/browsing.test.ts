@@ -67,7 +67,7 @@ describe('Browsing & Discovery Domain', () => {
       await expect(getBrowsingCandidates(1)).rejects.toThrow('Profile incomplete');
     });
 
-    it('checks that candidates are fetched and distances calculated accurately', async () => {
+    it('checks that candidates are fetched, distances calculated, and coordinates rounded to 3 decimals (Point 6)', async () => {
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ gender: 'female', sexual_preference: 'male', biography: 'Bio', latitude: 13.7563, longitude: 100.5018, fame_rating: 20, avatar_count: '1' }],
       } as any);
@@ -75,14 +75,14 @@ describe('Browsing & Discovery Domain', () => {
         rows: [{ gender: 'female', sexual_preference: 'male', latitude: 13.7563, longitude: 100.5018, fame_rating: 20 }],
       } as any);
       vi.mocked(pool.query).mockResolvedValueOnce({
-        rows: [{ id: 2, username: 'bob', first_name: 'Bob', last_name: 'Smith', is_online: true, gender: 'male', sexual_preference: 'female', biography: 'Bob bio', fame_rating: 30, latitude: 13.7367, longitude: 100.5231, birthdate: '1995-05-15', age: 31, avatar_url: 'http://example.com/bob.jpg', tags: ['coding', 'sports'], common_tags_count: 2 }],
+        rows: [{ id: 2, username: 'bob', first_name: 'Bob', last_name: 'Smith', is_online: true, gender: 'male', sexual_preference: 'female', biography: 'Bob bio', fame_rating: 30, latitude: 13.736789, longitude: 100.523123, birthdate: '1995-05-15', age: 31, avatar_url: 'http://example.com/bob.jpg', tags: ['coding', 'sports'], common_tags_count: 2 }],
       } as any);
 
       const result = await getBrowsingCandidates(1);
       expect(result.data).toHaveLength(1);
       expect(result.data[0].username).toBe('bob');
-      expect(result.data[0]).not.toHaveProperty('latitude');
-      expect(result.data[0]).not.toHaveProperty('longitude');
+      expect(result.data[0].latitude).toBe(13.737); // Rounded to 3 decimals
+      expect(result.data[0].longitude).toBe(100.523); // Rounded to 3 decimals
       expect(result.data[0].distance).toBeGreaterThan(0);
       expect(result.data[0].common_tags_count).toBe(2);
       expect(result.data[0].matchScore).toBeGreaterThan(0);
