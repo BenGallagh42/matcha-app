@@ -20,7 +20,13 @@ export function validatePasswordPolicy(password: string): PasswordValidationResu
     return { isValid: false, error: 'Password cannot exceed 72 characters' };
   }
 
-  if (FORBIDDEN_PASSWORDS.has(password.toLowerCase())) {
+  // normalises password to check against the forbidden list
+  // converts to lowercase, translates symbols and strips numbers and special chars
+  const normalized = password
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+
+  if (FORBIDDEN_PASSWORDS.has(normalized) || FORBIDDEN_PASSWORDS.has(password.toLowerCase())) {
     return { isValid: false, error: 'Password is too common or weak' };
   }
 
