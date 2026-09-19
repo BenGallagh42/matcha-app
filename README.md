@@ -74,6 +74,7 @@ Seeded accounts all use the password `Password123!`, with emails of the form
 
 ## Bonus features
 
+- Sign in with a 42 account (OAuth), alongside the usual password
 - Personal photo gallery with drag-and-drop upload and in-browser editing: crop by the corners,
   rotate, and filters, applied before the file is sent
 - Interactive map of suggested profiles, with precise browser geolocation on request. Tiles are

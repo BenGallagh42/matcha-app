@@ -56,11 +56,12 @@ Three providers, mounted above the router in `App.tsx`.
 
 | File | Route | Role |
 | --- | --- | --- |
-| `LoginPage.tsx` | `/login` | Sign in. Doubles as the landing page, so it also sells the product to a first-time visitor |
+| `LoginPage.tsx` | `/login` | Sign in, with a password or a 42 account. Doubles as the landing page, so it also sells the product to a first-time visitor |
 | `RegisterPage.tsx` | `/register` | Create an account, with the live password checklist |
 | `VerifyEmailPage.tsx` | `/verify-email` | Where the emailed link lands. Redeems the token once |
 | `ForgotPasswordPage.tsx` | `/forgot-password` | Ask for a reset link. Same answer whether or not the address exists |
 | `ResetPasswordPage.tsx` | `/reset-password` | Where the reset link lands. Sets the new password |
+| `AuthSuccessPage.tsx` | `/auth/success` | Where the 42 sign-in lands. Stores the token, then reloads into the app so the session starts like any refresh |
 | `ProfileSetupPage.tsx` | `/profile/setup` | Complete or edit the profile: identity, gender, orientation, biography, tags, location, photos, password. Retitles itself once complete |
 | `MyProfilePage.tsx` | `/profile` | Your own profile, your fame rating with its explainer, and the tabs for who visited and who liked you |
 | `BrowsePage.tsx` | `/browse` | Suggestions, with filters and sorting in the URL, and load-more paging |

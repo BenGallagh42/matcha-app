@@ -146,9 +146,24 @@ so without this the badge would keep counting a message plainly on screen.
 | Realtime chat | `ChatPage` + `MessageThread` |
 | Notifications from any page | `NotificationBell` + `NotificationsContext` |
 
+## Bonus: signing in with 42
+
+Tony built the OAuth exchange on the backend; the frontend has two jobs.
+
+**The button is a plain `<a href="/api/auth/42">`, not a router `Link`.** The backend answers with a
+redirect to the 42 intranet, which only a real page load follows. The path is relative, so it goes
+through the Vite proxy like every other `/api` call and works whatever port the backend runs on.
+
+**`/auth/success` reads the token from the fragment first, the query string second.** A fragment
+(`#token=`) is never sent to any server, so it cannot land in a log. It then leaves with
+`location.replace`, so the address carrying the token is not kept in the history for the back button.
+
+**Every failure comes back to `/login?error=`**, which the page shows once and then removes from the
+address bar. Declining on 42 gets its own sentence, because "access_denied" tells a person nothing.
+
 ## Bonus: the map
 
-Two of the subject's bonus features are built. The photo gallery has drag-and-drop upload with crop,
+Three of the subject's bonus features are built: signing in with 42, above, and these two. The photo gallery has drag-and-drop upload with crop,
 rotate and filters in `PhotoManager` + `PhotoEditor`. The interactive map is a List / Map switch on
 `/browse`.
 

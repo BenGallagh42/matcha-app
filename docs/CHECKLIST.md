@@ -236,7 +236,18 @@ All five, each within 10 seconds and without reloading:
 - [ ] A profile with no position is counted in a message rather than pinned somewhere invented
 - [ ] At 375px the map fits with no horizontal scrolling
 
-## 18. Error handling
+## 18. Bonus: signing in with 42
+
+Needs the three `FORTYTWO_*` variables in `.env`, and the backend on the port the 42 app is
+registered with.
+
+- [ ] "Sign in with 42" on the login page leads to the 42 intranet
+- [ ] Authorising brings you back signed in, on your profile setup the first time
+- [ ] The back button afterwards never shows an address containing the token
+- [ ] Declining on 42 brings you back to the login page with a sentence explaining it
+- [ ] Refreshing the login page after an error does not show the error again
+
+## 19. Error handling
 
 - [ ] `docker compose stop backend`, then try any action → a specific message saying the server is
       unreachable, not a blank screen

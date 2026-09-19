@@ -85,6 +85,8 @@ export default function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                {/* Where the 42 sign-in lands with its token, before any session exists. */}
+                <Route path="/auth/success" element={<AuthSuccessPage />} />
               </Route>
 
               {/* Reached from an emailed link, so they must work signed in or out. */}
@@ -154,11 +156,6 @@ export default function App() {
                     </Shell>
                   }
                 />
-              </Route>
-              <Route element={<AnonymousOnlyRoute />}>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/auth/success" element={<AuthSuccessPage />} />
               </Route>
 
               <Route path="/" element={<Navigate to="/browse" replace />} />

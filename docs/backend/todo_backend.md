@@ -40,6 +40,20 @@ that alone. Never sign into a password account by username.
 
 Smaller: the OAuth token lasts `24h` while a normal login uses `JWT_EXPIRES_IN` (7 days).
 
+**Frontend is ready for both.** `/auth/success` already reads `#token=` first and falls back to
+`?token=`, so you can switch to the fragment without waiting for me.
+
+## 3b. OAuth: declining on 42 shows raw JSON
+
+When someone clicks "Deny" on the 42 page, 42 sends the browser to the callback with
+`?error=access_denied` and no `code`. The callback answers `res.status(400).json(...)`, so the person
+lands on a bare JSON page - it is a page navigation, not a fetch, so nothing of ours is there to
+render it. The subject asks for errors to be handled gracefully.
+
+Redirect instead, forwarding what 42 sent: `${FRONTEND_URL}/login?error=access_denied`. The login
+page already turns `access_denied` into a sentence, and shows any other value after "Signing in with
+42 failed:". Same for the "not configured" case from point 1: redirect there rather than answer JSON.
+
 ## 4. Refreshing a profile inflates its fame rating and spams its owner
 
 Priority one: anyone can quadruple anyone's fame rating from the address bar.
