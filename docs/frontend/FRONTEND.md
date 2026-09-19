@@ -161,6 +161,24 @@ through the Vite proxy like every other `/api` call and works whatever port the 
 **Every failure comes back to `/login?error=`**, which the page shows once and then removes from the
 address bar. Declining on 42 gets its own sentence, because "access_denied" tells a person nothing.
 
+**One account, one way to sign in.** An account created with 42 signs in through 42 only, and has no
+Matcha password. Signing in with 42 never hands us the 42 password - it is typed on 42's own site -
+so someone typing it into our forms is the case to design for:
+
+- the change-password section explains this instead of showing a form that can only fail;
+- the login page adds a line pointing at the 42 button after every refused password;
+- the reset page says there is nothing to reset for a 42 account.
+
+**Why the server does not just say "this account uses 42".** It would tell anyone which addresses
+are registered: type an email, read the answer. So the server keeps its generic refusal, and the
+reminder lives on the page, shown to everyone. The reset flow tells the truth in the email instead,
+which only the owner of the inbox reads.
+
+**A refused session now says so.** When the server rejects a stored token - expired, or forged - the
+app lands on `/login`. It used to arrive there with no word of explanation. A flag in
+`sessionStorage` survives that redirect and the page explains, once; a deliberate Log out never sets
+it.
+
 ## Bonus: the map
 
 Three of the subject's bonus features are built: signing in with 42, above, and these two. The photo gallery has drag-and-drop upload with crop,

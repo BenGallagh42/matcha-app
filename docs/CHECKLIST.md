@@ -246,6 +246,11 @@ registered with.
 - [ ] The back button afterwards never shows an address containing the token
 - [ ] Declining on 42 brings you back to the login page with a sentence explaining it
 - [ ] Refreshing the login page after an error does not show the error again
+- [ ] A wrong password on the login page also reminds you of the 42 button
+- [ ] Signed in with 42, the profile's password section explains there is no Matcha password
+- [ ] The reset page says there is no password to reset for a 42 account
+- [ ] Put garbage in `localStorage['matcha.token']` and reload: the login page says the session ended
+- [ ] Log out normally: the login page shows no such message
 
 ## 19. Error handling
 

@@ -13,10 +13,12 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import * as profilesApi from '@/api/profiles.api';
 import { ApiError } from '@/api/client';
+import { useAuth } from '@/context/AuthContext';
 import { Field, PasswordChecklist, PrimaryButton } from '@/components/form';
 import { validatePassword } from '@/lib/validation';
 
 export function PasswordChange() {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -64,16 +66,34 @@ export function PasswordChange() {
       setOpen(false);
       setDone(true);
     } catch (err) {
-      setFormError(
+      const message =
         err instanceof ApiError
           ? err.message
           : err instanceof Error
             ? err.message
-            : 'Your password could not be changed.'
+            : 'Your password could not be changed.';
+      // Someone who signed up with 42 often types their 42 password here.
+      setFormError(
+        err instanceof ApiError && err.status === 403
+          ? `${message} If you created your account with 42, it has no Matcha password: your 42 password is never shared with us.`
+          : message
       );
     } finally {
       setBusy(false);
     }
+  }
+
+  // An account created with 42 signs in through 42 only: there is nothing to change.
+  if (user?.hasPassword === false) {
+    return (
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-medium text-ink">Password</span>
+        <p className="text-sm text-stone">
+          You sign in with your 42 account, so there is no Matcha password to change. Your 42
+          password is never shared with us - change it on the 42 intranet.
+        </p>
+      </div>
+    );
   }
 
   if (!open) {

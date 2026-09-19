@@ -109,6 +109,11 @@ export interface Profile {
   /** Computed server-side from birthdate. Null when birthdate is unset. */
   age: number | null;
   fameRating: number;
+  /**
+   * Only on your own profile. False for an account created with 42, which signs in
+   * through 42 and has no Matcha password. Absent until the backend sends it.
+   */
+  hasPassword?: boolean;
   /** Only on your own profile. Other people's coordinates are never sent. */
   latitude?: number | null;
   longitude?: number | null;

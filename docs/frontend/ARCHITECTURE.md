@@ -33,7 +33,7 @@ One module per backend area, all going through a single request function.
 | File | Role |
 | --- | --- |
 | `client.ts` | **The only place `fetch` is called.** Prefixes the URL, builds the query string, attaches the JWT, and turns the backend's two error shapes into one `ApiError` carrying status, the request that failed, and field errors. A 401 on a signed request means the token is dead, so it logs out centrally; a refusal for any other reason is a 403 and leaves the session alone |
-| `token.ts` | Reads and writes the JWT in `localStorage`. Its own module so `client.ts` and `AuthContext` can both use it without importing each other |
+| `token.ts` | Reads and writes the JWT in `localStorage`, plus the flag that lets the login page say a session was refused rather than appear unexplained. Its own module so `client.ts` and `AuthContext` can both use it without importing each other |
 | `auth.api.ts` | Register, verify email, login, request and confirm a password reset |
 | `profiles.api.ts` | Own profile, someone else's profile, update, photos, avatar, views, likes, change password |
 | `browsing.api.ts` | Suggestions and search. Unwraps the `{data, total, limit, offset}` envelope and converts wire rows into app objects |
@@ -91,7 +91,7 @@ Three providers, mounted above the router in `App.tsx`.
 | `LocationPicker.tsx` | GPS behind the browser prompt, a place search, and a built-in city list so coordinates are reachable with no network |
 | `PhotoManager.tsx` | Up to five photos: drag-and-drop or pick, choose the avatar, delete, with a warning before the last one goes |
 | `PhotoEditor.tsx` | The gallery bonus: crop by the corners, rotate, filters, all in the browser before the file is sent |
-| `PasswordChange.tsx` | Change your password, asking for the current one. Its own form so it cannot ride along with a profile save |
+| `PasswordChange.tsx` | Change your password, asking for the current one. Its own form so it cannot ride along with a profile save. An account created with 42 gets an explanation instead, since it has no Matcha password |
 
 **Display**
 

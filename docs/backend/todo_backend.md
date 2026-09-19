@@ -54,6 +54,38 @@ Redirect instead, forwarding what 42 sent: `${FRONTEND_URL}/login?error=access_d
 page already turns `access_denied` into a sentence, and shows any other value after "Signing in with
 42 failed:". Same for the "not configured" case from point 1: redirect there rather than answer JSON.
 
+## 3c. OAuth: one account, one way to sign in
+
+Ben's call: an account created with 42 signs in through 42 only - no Matcha password to change or
+to reset. Today it gets a random password nobody knows, so every password screen answers as if the
+person had typed it wrong. Tested with an account created exactly as `authenticateWith42` does:
+
+```
+password login              "Invalid credentials"                  (same as a typo)
+change password (profile)   "Your current password is not correct" (even with the 42 password)
+forgot password             sends a reset link, which creates a Matcha password after all
+```
+
+The frontend side is done. What it needs from you:
+
+1. Create 42 accounts with `password_hash = NULL` (make the column nullable) instead of a random
+   hash. Together with `fortytwo_id` from point 2, that is how the server knows.
+2. `GET /api/profiles/me` returns `hasPassword: boolean`. The frontend already reads it: `false`
+   replaces the change-password form with an explanation.
+3. Password login on such an account: keep answering "Invalid credentials", exactly as for a wrong
+   password. Anything more specific tells anyone which addresses are registered. The login page
+   already adds a line pointing at the 42 button after every refusal.
+4. Forgot password on such an account: the same HTTP answer as today, but the **email** says the
+   account signs in with 42 and has no password to reset, with no link. Only the owner of the inbox
+   learns it, which keeps the page from revealing who is registered.
+5. `confirm-password-reset` refuses to set a password on such an account, in case a link predates
+   the change.
+6. `PUT /me/password` on such an account: 403 with "This account signs in with 42 and has no Matcha
+   password to change." The form is already hidden; this is the server not trusting the client.
+7. After point 2's fix, a new 42 user whose login is already a Matcha username will hit
+   `users_username_key`. Pick a free name instead (`login`, `login_42`, `login_42_2`...): today the
+   Postgres error text would travel through `?error=` and appear on the login page word for word.
+
 ## 4. Refreshing a profile inflates its fame rating and spams its owner
 
 Priority one: anyone can quadruple anyone's fame rating from the address bar.
@@ -114,3 +146,22 @@ Two ways to get it wrong, both worth a quick check on your side:
   frontend skips those pins on purpose and says how many it skipped.
 - The values arrive from `pg` as strings for a NUMERIC column, like `fame_rating` does. Sending
   `"13.756"` instead of `13.756` puts the pin at latitude zero.
+
+## 7. The auth rate limiter can lock out a normal login during the evaluation
+
+`authLimiter` allows 20 requests per 15 minutes per IP, counts **successful** logins, and is shared
+by login, register, both password-reset routes and both 42 routes. At the evaluation both browsers
+run on one machine, so one IP. Measured: consecutive correct logins were refused from the 13th
+(earlier tests had used the rest of the 20):
+
+```
+200 200 200 200 200 200 200 200 200 200 200 429 429 429 ...
+```
+
+An evaluator who logs two accounts in and out a few times, tests a wrong password, registers and
+resets can reach that, and then the ordinary login answers "Too many requests" mid-defence. On the
+42 button it is worse: a raw JSON 429 page.
+
+Suggested fix: `skipSuccessfulRequests: true` on the login limiter - brute-force protection only
+needs to count failures - and a separate limiter for the 42 routes that redirects to
+`/login?error=` instead of answering JSON.

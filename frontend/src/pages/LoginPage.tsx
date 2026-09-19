@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import { clearSessionEnded, wasSessionEnded } from '@/api/token';
 import { useAuth } from '@/context/AuthContext';
 import { AuthLayout } from '@/components/AuthLayout';
 import { Field, PrimaryButton, SecondaryLink } from '@/components/form';
@@ -26,8 +27,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<ApiError | Error | null>(() => {
     const message = describeOAuthError(searchParams.get('error'));
-    return message ? new Error(message) : null;
+    if (message) return new Error(message);
+    if (wasSessionEnded()) {
+      return new Error(
+        'Your session ended: the server no longer accepts it, because it expired or is not valid. Sign in again to continue.'
+      );
+    }
+    return null;
   });
+
+  // Read above, dropped here: an effect, because StrictMode runs initialisers twice.
+  useEffect(() => {
+    clearSessionEnded();
+  }, []);
   const [busy, setBusy] = useState(false);
 
   // Shown once, then dropped from the address bar so a refresh does not repeat it.
@@ -59,6 +71,9 @@ export default function LoginPage() {
   // whole-form problem and goes above the button.
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : null;
   const formError = error && !fieldErrors ? error.message : null;
+  // The server cannot say "that account uses 42" without telling anyone which
+  // addresses are registered, so the reminder lives here, after every refusal.
+  const wrongCredentials = error instanceof ApiError && error.status === 401;
 
   return (
     <AuthLayout>
@@ -86,9 +101,14 @@ export default function LoginPage() {
         />
 
         {formError && (
-          <p role="alert" className="rounded-lg bg-rose-soft px-3 py-2 text-sm text-rose">
-            {formError}
-          </p>
+          <div role="alert" className="rounded-lg bg-rose-soft px-3 py-2 text-sm text-rose">
+            <p>{formError}</p>
+            {wrongCredentials && (
+              <p className="mt-1 text-ink/80">
+                Created your account with 42? It has no Matcha password - use Sign in with 42 below.
+              </p>
+            )}
+          </div>
         )}
 
         <PrimaryButton type="submit" busy={busy} busyLabel="Signing in…">

@@ -39,3 +39,35 @@ export function clearToken(): void {
     // Nothing to do - see setToken.
   }
 }
+
+/*
+ * The server refusing a token sends the user to /login, which would otherwise
+ * appear with no explanation. This flag survives that redirect so the page can
+ * say why. It is only ever set on a refusal, never on a deliberate logout.
+ */
+const SESSION_ENDED_KEY = 'matcha.sessionEnded';
+
+export function markSessionEnded(): void {
+  try {
+    window.sessionStorage.setItem(SESSION_ENDED_KEY, '1');
+  } catch {
+    // Storage unavailable: the login page simply shows no reason.
+  }
+}
+
+/** Read-only, so it is safe to call twice under StrictMode. */
+export function wasSessionEnded(): boolean {
+  try {
+    return window.sessionStorage.getItem(SESSION_ENDED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function clearSessionEnded(): void {
+  try {
+    window.sessionStorage.removeItem(SESSION_ENDED_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}

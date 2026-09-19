@@ -71,6 +71,13 @@ export default function ForgotPasswordPage() {
       <p className="mt-2 text-sm text-stone">
         Enter the email you signed up with and we will send you a link.
       </p>
+      <p className="mt-2 text-sm text-stone">
+        Created your account with 42? There is no password to reset -{' '}
+        <Link to="/login" className="text-ink underline underline-offset-4 hover:text-matcha-deep">
+          use Sign in with 42
+        </Link>
+        .
+      </p>
 
       <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-5">
         <Field
