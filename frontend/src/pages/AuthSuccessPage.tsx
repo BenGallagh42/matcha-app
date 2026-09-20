@@ -1,20 +1,22 @@
 import { useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { setToken } from '@/api/token';
 
 export default function AuthSuccessPage() {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = searchParams.get('token');
+    const hash = window.location.hash;
+    const params = new URLSearchParams(hash.replace('#', '?'));
+    const token = params.get('token');
+
     if (token) {
       setToken(token);
       window.location.href = '/browse';
     } else {
       navigate('/login?error=OAuthFailed', { replace: true });
     }
-  }, [searchParams, navigate]);
+  }, [navigate]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg">
