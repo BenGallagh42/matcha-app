@@ -14,7 +14,7 @@ case was narrower than I said. Your fix is still the right one. I added the thre
 Ben decided to skip the OAuth `state` parameter and the token in the query string: out of the
 subject's mandatory security list, and not something an evaluator will reach.
 
-Two things left.
+Two things left, and one question.
 
 ## 1. OAuth: declining on 42 shows raw JSON
 
@@ -65,3 +65,27 @@ The frontend side is done. What it needs from you:
 6. `PUT /me/password` on such an account: 403 with "This account signs in with 42 and has no Matcha
    password to change." and `"code": "use_42"`. The form is already hidden; this is the server not
    trusting the client.
+
+## Question: is the seeded fame rating meant to be rewritten on the first view?
+
+Not filing this as a bug, because you may have meant it. `seed.ts` writes
+`faker.number.float({ min: 10, max: 95 })` into `fame_rating`, while the seed creates no likes and
+no views at all. `logProfileView` then recalculates from the real counts, and the formula is
+`10 + likes * 5 + views * 1 + matches * 10`.
+
+So the first time anyone opens a seeded profile, its fame drops to the truth. Measured just now:
+
+```
+user 300, straight from the seed : 23.02   (0 likes, 0 views)
+after one profile view           : 11.00   (10 + 0 + 1 + 0)
+```
+
+At the defence that is visible: a card shows 92, the evaluator opens the profile, and it reads 11.
+
+If it was not deliberate, two ways out, your call:
+
+- seed `fame_rating = 10` for everyone, the formula's floor. Consistent, but every profile then
+  shows the same number and sorting by fame stops meaning anything.
+- seed real likes and views between profiles and compute `fame_rating` from them. The values stay
+  varied and become true, sorting by fame works, and the "who viewed you" and "who liked you" tabs
+  stop being empty, which they are today since the seed creates no likes.
