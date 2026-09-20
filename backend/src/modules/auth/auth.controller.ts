@@ -59,7 +59,12 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
     const result = await authService.authenticateUser(req.body);
     res.json(result);
   } catch (err: unknown) {
-    res.status(401).json({ error: getErrorMessage(err, 'Login failed') });
+    const statusCode = (err as any).statusCode || 401;
+    const responseBody: any = { error: getErrorMessage(err, 'Login failed') };
+    if ((err as any).code) {
+      responseBody.code = (err as any).code;
+    }
+    res.status(statusCode).json(responseBody);
   }
 }
 
