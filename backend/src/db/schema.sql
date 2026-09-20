@@ -7,12 +7,13 @@ CREATE TABLE users (
     username VARCHAR(50) UNIQUE NOT NULL,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
+    password_hash VARCHAR(255),
     is_verified BOOLEAN DEFAULT FALSE,
     verification_token VARCHAR(255),
     verification_token_expires_at TIMESTAMP,
     reset_token VARCHAR(255),
     reset_token_expires_at TIMESTAMP,
+    fortytwo_id BIGINT UNIQUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -103,3 +104,5 @@ CREATE INDEX idx_profiles_location ON profiles(latitude, longitude);
 CREATE INDEX idx_profiles_fame ON profiles(fame_rating);
 CREATE INDEX idx_likes_reciprocal ON likes(liked_id, liker_id);
 CREATE INDEX idx_messages_thread ON messages(sender_id, receiver_id);
+CREATE INDEX idx_views_recent ON views(viewer_id, viewed_id, created_at DESC);
+CREATE INDEX idx_views_created_at ON views(created_at DESC);

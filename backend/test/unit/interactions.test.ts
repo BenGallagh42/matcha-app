@@ -115,8 +115,66 @@ describe('Interactions & Moderation Domain', () => {
     });
 
     it('checks that profile views are logged and self-views are ignored', async () => {
+      await logProfileView(1, 1); // self-view (ignored early)
+
+      // Setup mock transaction queries for a valid non-self view
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // checkBlockStatus -> no block
+        .mockResolvedValueOnce({ rows: [] }) // checkRecentProfileView -> no recent view (0 rows)
+        .mockResolvedValueOnce({});          // handleViewInsertion
+
       await expect(logProfileView(1, 2)).resolves.not.toThrow();
-      await logProfileView(1, 1);
+    });
+  });
+
+  describe('Profile View Throttling', () => {
+    it('checks that profile view is logged and notified if no recent view exists within 30 minutes', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // checkBlockStatus -> no block
+        .mockResolvedValueOnce({ rows: [] }) // checkRecentProfileView -> 0 rows (no view in last 30m)
+        .mockResolvedValueOnce({ rows: [] }); // handleViewInsertion
+
+      await logProfileView(1, 2);
+
+      // Verify insertion was called
+      expect(mockClient.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO views'),
+        [1, 2]
+      );
+    });
+
+    it('checks that profile view is skipped (deduplicated) if viewed within the last 30 minutes', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [] }) // checkBlockStatus -> no block
+        .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] }); // checkRecentProfileView -> returns 1 row (viewed recently)
+
+      await logProfileView(1, 2);
+
+      // Verify that INSERT views was NOT called because it was deduplicated
+      const insertCalls = mockClient.query.mock.calls.filter((call: any) =>
+        typeof call[0] === 'string' && call[0].includes('INSERT INTO views')
+      );
+      expect(insertCalls).toHaveLength(0);
+    });
+  });
+
+  describe('Block Notifications Purge', () => {
+    it('checks that existing notifications between users are purged when a block is created', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({}) // INSERT blocks
+        .mockResolvedValueOnce({}) // DELETE likes
+        .mockResolvedValueOnce({}) // DELETE notifications
+        .mockResolvedValueOnce({}); // COMMIT
+
+      await expect(blockUser(1, 2)).resolves.not.toThrow();
+
+      // Verify that the query to delete notifications between user 1 and 2 was executed
+      const notificationDeleteCall = mockClient.query.mock.calls.find((call: any) =>
+        typeof call[0] === 'string' && call[0].toLowerCase().includes('delete from notifications')
+      );
+      expect(notificationDeleteCall).toBeDefined();
+      expect(notificationDeleteCall[1]).toEqual([1, 2]);
     });
   });
 });

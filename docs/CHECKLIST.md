@@ -128,7 +128,8 @@ Changing the password from `/profile/setup`:
 - [ ] **Never** shows their email address
 - [ ] Shows "Online now" or the date and time of their last connection
 - [ ] Opening the profile records a visit - check it appears in **their** Visitors tab
-- [ ] Opening the same profile twice does not record four visits
+- [ ] Opening the same profile again within 30 minutes records one visit, not two, and sends one
+      notification
 - [ ] A bad URL like `/users/999999999` shows "not valid", no crash, no 5xx
 
 ## 10. Likes, matches, unlike

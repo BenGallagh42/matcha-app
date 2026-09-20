@@ -38,9 +38,9 @@ export const env = {
   SMTP_FROM: process.env.SMTP_FROM?.trim() || required('SMTP_USER'),
 
   // 42 OAuth
-  FORTYTWO_CLIENT_ID: required('FORTYTWO_CLIENT_ID'),
-  FORTYTWO_CLIENT_SECRET: required('FORTYTWO_CLIENT_SECRET'),
-  FORTYTWO_CALLBACK_URL: required('FORTYTWO_CALLBACK_URL'),
+  FORTYTWO_CLIENT_ID: process.env.FORTYTWO_CLIENT_ID?.trim() || '',
+  FORTYTWO_CLIENT_SECRET: process.env.FORTYTWO_CLIENT_SECRET?.trim() || '',
+  FORTYTWO_CALLBACK_URL: process.env.FORTYTWO_CALLBACK_URL?.trim() || '',
 
   // Application URLs
   BACKEND_URL: required('BACKEND_URL'),

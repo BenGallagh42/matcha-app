@@ -30,6 +30,8 @@ export interface BrowsingCandidate {
   sexual_preference: string;
   biography: string;
   fame_rating: number;
+  latitude: number | null;
+  longitude: number | null;
   birthdate: string | null;
   age: number | null;
   avatar_url: string | null;
@@ -225,8 +227,18 @@ function handleProcessAndFilterRows(rows: CandidateRow[], currentUser: CurrentUs
       const distance = Math.round(rawDistance * 10) / 10;
       const matchScore = calculateMatchScore({ distance: rawDistance, common_tags_count: row.common_tags_count, fame_rating: fame });
 
+      const latitude = Math.round(lat * 1000) / 1000;
+      const longitude = Math.round(lng * 1000) / 1000;
+
       const { latitude: _lat, longitude: _lng, ...rest } = row;
-      return { ...rest, fame_rating: fame, distance, matchScore };
+      return {
+        ...rest,
+        fame_rating: fame,
+        latitude,
+        longitude,
+        distance,
+        matchScore
+      };
     })
     .filter((c) => c.distance <= maxDistance);
 

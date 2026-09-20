@@ -84,22 +84,75 @@ export async function unlikeUser(likerId: number, likedId: number): Promise<void
 }
 export const unlikeProfile = unlikeUser;
 
-export async function logProfileView(viewerId: number, viewedId: number): Promise<void> {
-  if (viewerId === viewedId) return;
 
+async function checkBlockStatus(viewerId: number, viewedId: number): Promise<boolean> {
   const blockCheck = await pool.query(
     `SELECT 1 FROM blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)`,
     [viewerId, viewedId]
   );
-  if (blockCheck.rows.length > 0) return;
+  return blockCheck.rows.length > 0;
+}
 
-  await pool.query(
+async function checkRecentProfileView(client: any, viewerId: number, viewedId: number): Promise<boolean> {
+  const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+  const recentViewRes = await client.query(
+    `SELECT 1 FROM views
+     WHERE viewer_id = $1 AND viewed_id = $2 AND created_at >= $3
+     LIMIT 1`,
+    [viewerId, viewedId, thirtyMinutesAgo]
+  );
+  return recentViewRes.rows.length > 0;
+}
+
+async function handleViewInsertion(client: any, viewerId: number, viewedId: number): Promise<void> {
+  await client.query(
     `INSERT INTO views (viewer_id, viewed_id) VALUES ($1, $2)`,
     [viewerId, viewedId]
   );
+}
 
+async function handleViewNotification(viewedId: number, viewerId: number): Promise<void> {
   await createNotification(viewedId, viewerId, 'view', 'Someone viewed your profile');
+}
+
+async function handleFameRecalculation(viewedId: number): Promise<void> {
   await recalculateUserFameRating(viewedId);
+}
+
+export async function logProfileView(viewerId: number, viewedId: number): Promise<void> {
+  if (viewerId === viewedId) {
+    return;
+  }
+
+  const isBlocked = await checkBlockStatus(viewerId, viewedId);
+  if (isBlocked) {
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Check for a recent view
+    const isRecentView = await checkRecentProfileView(client, viewerId, viewedId);
+    if (isRecentView) {
+      await client.query('COMMIT');
+      return;
+    }
+
+    // Insert new view record
+    await handleViewInsertion(client, viewerId, viewedId);
+    await client.query('COMMIT');
+
+    // Dispatch notification and update fame safely
+    await handleViewNotification(viewedId, viewerId);
+    await handleFameRecalculation(viewedId);
+  } catch (err: unknown) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function reportUser(
@@ -134,13 +187,22 @@ export async function blockUser(blockerId: number, blockedId: number): Promise<v
   try {
     await client.query('BEGIN');
 
+    // 1. Insert block record
     await client.query(
       `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
       [blockerId, blockedId]
     );
 
+    // 2. Remove any existing mutual likes
     await client.query(
       `DELETE FROM likes WHERE (liker_id = $1 AND liked_id = $2) OR (liker_id = $2 AND liked_id = $1)`,
+      [blockerId, blockedId]
+    );
+
+    // 3. Purge existing notifications between them so stale alerts don't outlive the block
+    await client.query(
+      `DELETE FROM notifications
+       WHERE (user_id = $1 AND sender_id = $2) OR (user_id = $2 AND sender_id = $1)`,
       [blockerId, blockedId]
     );
 

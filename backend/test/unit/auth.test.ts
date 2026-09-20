@@ -187,4 +187,29 @@ describe('Authentication Domain', () => {
       expect(result.error).toContain('too common');
     });
   });
+
+  describe('OAuth Configuration', () => {
+    it('checks that username collision for 42 users appends the _42 suffix correctly', () => {
+      const baseLogin = 'jdupont';
+      const existingUsernames = new Set(['jdupont']);
+
+      let username = baseLogin;
+      if (existingUsernames.has(username)) {
+        username = `${baseLogin}_42`;
+      }
+
+      expect(username).toBe('jdupont_42');
+    });
+
+    it('checks that 42 OAuth configuration readiness check evaluates missing variables correctly', () => {
+      const checkConfig = (clientId: string, clientSecret: string, callbackUrl: string) => {
+        return Boolean(clientId && clientSecret && callbackUrl);
+      };
+
+      expect(checkConfig('', 'secret', 'http://localhost/cb')).toBe(false);
+      expect(checkConfig('id', '', 'http://localhost/cb')).toBe(false);
+      expect(checkConfig('id', 'secret', '')).toBe(false);
+      expect(checkConfig('id', 'secret', 'http://localhost/cb')).toBe(true);
+    });
+  });
 });

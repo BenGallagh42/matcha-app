@@ -199,16 +199,17 @@ export async function authenticateWith42(code: string): Promise<{ token: string;
   }
 
   const intraUser = (await userResponse.json()) as {
+    id: number;
     login: string;
     email: string;
     first_name: string;
     last_name: string;
   };
 
-  // matches strictly by 42 username first
+  // matches strictly by fortytwo_id
   let userResult = await pool.query(
-    'SELECT id, username, email FROM users WHERE username = $1',
-    [intraUser.login]
+    'SELECT id, username, email FROM users WHERE fortytwo_id = $1',
+    [intraUser.id]
   );
 
   let user = userResult.rows[0];
@@ -216,15 +217,25 @@ export async function authenticateWith42(code: string): Promise<{ token: string;
   if (!user) {
     // checks if email is already registered
     const emailResult = await pool.query(
-      'SELECT id, username, email FROM users WHERE email = $1',
+      'SELECT id, username, email, fortytwo_id FROM users WHERE email = $1',
       [intraUser.email]
     );
 
     if (emailResult.rows.length > 0) {
-      throw new Error('An account with this email already exists. Please log in with your password.');
+      const existingUser = emailResult.rows[0];
+      if (!existingUser.fortytwo_id) {
+        throw new Error('An account with this email already exists. Please log in with your password.');
+      }
     }
 
-    // creates new user
+    // checks if username is unique
+    let username = intraUser.login;
+    const existingUsernameRes = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+    if (existingUsernameRes.rows.length > 0) {
+      username = `${intraUser.login}_42`;
+    }
+
+    // creates new user linked to fortytwo_id
     const randomPassword = crypto.randomBytes(16).toString('hex');
     const passwordHash = await hashPassword(randomPassword);
 
@@ -233,10 +244,10 @@ export async function authenticateWith42(code: string): Promise<{ token: string;
       await client.query('BEGIN');
 
       const newUserRes = await client.query<{ id: number; email: string; username: string }>(
-        `INSERT INTO users (email, username, first_name, last_name, password_hash, is_verified)
-         VALUES ($1, $2, $3, $4, $5, TRUE)
+        `INSERT INTO users (email, username, first_name, last_name, password_hash, is_verified, fortytwo_id)
+         VALUES ($1, $2, $3, $4, $5, TRUE, $6)
          RETURNING id, email, username`,
-        [intraUser.email, intraUser.login, intraUser.first_name, intraUser.last_name, passwordHash]
+        [intraUser.email, username, intraUser.first_name, intraUser.last_name, passwordHash, intraUser.id]
       );
 
       user = newUserRes.rows[0];
@@ -259,7 +270,7 @@ export async function authenticateWith42(code: string): Promise<{ token: string;
   const token = jwt.sign(
     { userId: user.id, username: user.username },
     env.JWT_SECRET,
-    { expiresIn: '24h' }
+    { expiresIn: env.JWT_EXPIRES_IN as any || '7d' }
   );
 
   return {
