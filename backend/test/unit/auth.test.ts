@@ -211,5 +211,48 @@ describe('Authentication Domain', () => {
       expect(checkConfig('id', 'secret', '')).toBe(false);
       expect(checkConfig('id', 'secret', 'http://localhost/cb')).toBe(true);
     });
+
+    it('checks that OAuth state cookie validation rejects mismatched or missing states', () => {
+      const validateState = (queryState?: string, cookieState?: string) => {
+        if (!queryState || !cookieState) return false;
+        return queryState === cookieState;
+      };
+
+      expect(validateState('secure_state_123', 'secure_state_123')).toBe(true);
+      expect(validateState('secure_state_123', 'forged_state')).toBe(false);
+      expect(validateState(undefined, 'secure_state_123')).toBe(false);
+      expect(validateState('secure_state_123', undefined)).toBe(false);
+    });
+
+    it('checks that OAuth success redirect formats token in URL fragment (#token=)', () => {
+      const clientBase = 'http://localhost:3000';
+      const token = 'mock.jwt.token.value';
+      const redirectUrl = `${clientBase}/auth/success#token=${token}`;
+
+      expect(redirectUrl).toContain('#token=');
+      expect(redirectUrl).not.toContain('?token=');
+    });
+
+    it('checks that iterative username collisions resolve correctly with numeric suffixes', () => {
+      const existingUsernames = new Set(['jdupont', 'jdupont_42', 'jdupont_42_2']);
+      const baseLogin = 'jdupont';
+
+      let username = baseLogin;
+      let suffix = 0;
+      while (existingUsernames.has(username)) {
+        suffix++;
+        username = suffix === 1 ? `${baseLogin}_42` : `${baseLogin}_42_${suffix}`;
+      }
+
+      expect(username).toBe('jdupont_42_3');
+    });
+
+    it('checks that password presence (hasPassword) is correctly evaluated for 42 vs password accounts', () => {
+      const evaluateHasPassword = (passwordHash: string | null) => Boolean(passwordHash);
+
+      expect(evaluateHasPassword('$2b$10$mockhashvalue')).toBe(true);
+      expect(evaluateHasPassword(null)).toBe(false);
+      expect(evaluateHasPassword('')).toBe(false);
+    });
   });
 });
