@@ -47,16 +47,16 @@ async function seed() {
       const longitude = faker.location.longitude({ max: 100.60, min: 100.48 });
       const birthdate = faker.date.birthdate({ min: 18, max: 45, mode: 'age' });
 
+      // Placeholder profile insert (fame_rating will be calculated after interactions)
       await client.query(
         `INSERT INTO profiles (user_id, gender, sexual_preference, biography, birthdate, fame_rating, latitude, longitude, location_name, is_online)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+         VALUES ($1, $2, $3, $4, $5, 10.0, $6, $7, $8, $9)`,
         [
           userId,
           gender,
           faker.helpers.arrayElement(['male', 'female', 'bisexual']),
           faker.lorem.paragraph(),
           birthdate,
-          faker.number.float({ min: 10, max: 95, fractionDigits: 2 }),
           latitude,
           longitude,
           'Bangkok, Thailand',
@@ -87,8 +87,72 @@ async function seed() {
       }
     }
 
-    // 3. Seed Interactions (Views, Likes, Matches, Messages, Blocks, Reports)
+    // 3. Seed Interactions (Views, Likes, Matches, Messages)
+    console.log('💬 Seeding interactions, views, likes, and matches...');
+
+    // Track counts per user to calculate true fame rating later
+    const interactionStats: Record<number, { views: number; likes: number; matches: number }> = {};
+    createdUserIds.forEach(id => {
+      interactionStats[id] = { views: 0, likes: 0, matches: 0 };
+    });
+
+    for (const userId of createdUserIds) {
+      // Pick random distinct users to interact with
+      const otherUsers = faker.helpers.arrayElements(
+        createdUserIds.filter(id => id !== userId),
+        faker.number.int({ min: 5, max: 20 })
+      );
+
+      for (const targetId of otherUsers) {
+        // Seed a profile view
+        await client.query(
+          `INSERT INTO views (viewer_id, viewed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [userId, targetId]
+        );
+        interactionStats[targetId].views += 1;
+
+        // Seed a like (with 40% probability)
+        if (Math.random() < 0.4) {
+          await client.query(
+            `INSERT INTO likes (liker_id, liked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+            [userId, targetId]
+          );
+          interactionStats[targetId].likes += 1;
+
+          // Check if it creates a mutual match (if target also likeduserId back)
+          const reverseLike = await client.query(
+            `SELECT 1 FROM likes WHERE liker_id = $1 AND liked_id = $2`,
+            [targetId, userId]
+          );
+
+          if (reverseLike.rows.length > 0) {
+            interactionStats[userId].matches += 1;
+            interactionStats[targetId].matches += 1;
+
+            // Seed a starter chat message between matched users
+            await client.query(
+              `INSERT INTO messages (sender_id, receiver_id, content) VALUES ($1, $2, $3)`,
+              [userId, targetId, faker.lorem.sentence()]
+            );
+          }
+        }
+      }
+    }
+
+    // 4. Update real computed fame ratings based on interactions formula: 10 + likes * 5 + views * 1 + matches * 10
+    console.log('Calculating and updating real fame ratings...');
+    for (const userId of createdUserIds) {
+      const stats = interactionStats[userId];
+      const fameRating = 10 + (stats.likes * 5) + (stats.views * 1) + (stats.matches * 10);
+
+      await client.query(
+        `UPDATE profiles SET fame_rating = $1 WHERE user_id = $2`,
+        [fameRating, userId]
+      );
+    }
+
     await client.query('COMMIT');
+    console.log('✅ Database seeding completed.');
     process.exit(0);
   } catch (error: unknown) {
     await client.query('ROLLBACK');

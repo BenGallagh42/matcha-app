@@ -133,6 +133,68 @@ describe('Profiles & Distance Domain', () => {
     });
   });
 
+  it('checks that hasPassword is true when viewing own profile for a standard password user', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{
+          id: 1,
+          username: 'alice',
+          email: 'alice@example.com',
+          has_password: true, // <-- standard user has password hash
+          first_name: 'Alice',
+          last_name: 'Wonder',
+          gender: 'female',
+          sexual_preference: 'bisexual',
+          biography: 'Hello',
+          birthdate: '1995-01-01',
+          age: 31,
+          fame_rating: '50.0',
+          latitude: '13.7563',
+          longitude: '100.5018',
+          location_name: 'Bangkok',
+          is_custom_location: false,
+          is_online: true,
+          last_seen: null
+        }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      const profile = await getProfileByUserId(1, 1);
+      expect(profile?.email).toBe('alice@example.com');
+      expect(profile?.hasPassword).toBe(true);
+    });
+
+    it('checks that hasPassword is false when viewing own profile for a 42-only user', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{
+          id: 2,
+          username: 'bob_42',
+          email: 'bob@student.42.fr',
+          has_password: false,
+          first_name: 'Bob',
+          last_name: 'Student',
+          gender: 'male',
+          sexual_preference: 'bisexual',
+          biography: '42 Bangkok',
+          birthdate: '1998-01-01',
+          age: 28,
+          fame_rating: '10.0',
+          latitude: '13.7563',
+          longitude: '100.5018',
+          location_name: 'Bangkok',
+          is_custom_location: false,
+          is_online: true,
+          last_seen: null
+        }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+
+      const profile = await getProfileByUserId(2, 2);
+      expect(profile?.email).toBe('bob@student.42.fr');
+      expect(profile?.hasPassword).toBe(false);
+    });
+
   describe('Profile Updates & Age Rules', () => {
     let mockClient: any;
     beforeEach(() => {

@@ -218,7 +218,7 @@ redrawn one.
   browser could not fetch, so no tile was ever requested and the map stayed blank **with no error in
   the console**. Fixed with `optimizeDeps.exclude: ['maplibre-gl']` in `vite.config.ts`.
 
-**Why pins can be missing.** Coordinates are rounded to three decimals server-side, about 110 m,
+**Why a pin can be missing.** Coordinates are rounded to three decimals server-side, about 110 m,
 which is the "neighborhood" precision the subject asks for and keeps 500 people's exact addresses
 out of a response any signed-in user can read. A candidate without coordinates is counted in a
 message instead of being pinned at latitude zero.

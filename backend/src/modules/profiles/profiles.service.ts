@@ -9,6 +9,7 @@ export interface UserProfileData {
   userId: number;
   username: string;
   email?: string;
+  hasPassword?: boolean;
   firstName: string;
   lastName: string;
   gender: string | null;
@@ -31,10 +32,17 @@ export interface UserProfileData {
   isConnected?: boolean;
 }
 
-export async function getProfileByUserId(
-  userId: number,
-  viewerId?: number
-): Promise<UserProfileData | null> {
+export interface InteractionUserSummary {
+  userId: number;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  timestamp: Date;
+}
+
+// checks if the target user has blocked the viewer
+async function checkBlockStatus(userId: number, viewerId?: number): Promise<void> {
   if (viewerId !== undefined && viewerId !== userId) {
     const blockCheck = await pool.query(
       `SELECT 1 FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`,
@@ -44,9 +52,13 @@ export async function getProfileByUserId(
       throw new Error('Profile unavailable');
     }
   }
+}
 
+// fetches the core user and profile record from PostgreSQL
+async function fetchUserAndProfileData(userId: number): Promise<any> {
   const userRes = await pool.query(
     `SELECT u.id, u.username, u.email, u.first_name, u.last_name,
+            (u.password_hash IS NOT NULL) as has_password,
             p.gender, p.sexual_preference, p.biography, p.birthdate,
             EXTRACT(YEAR FROM AGE(NOW(), p.birthdate))::int as age,
             p.fame_rating, p.latitude, p.longitude, p.location_name,
@@ -56,31 +68,98 @@ export async function getProfileByUserId(
      WHERE u.id = $1`,
     [userId]
   );
+  return userRes.rows[0] || null;
+}
 
-  if (userRes.rows.length === 0) {
-    return null;
-  }
-
-  const user = userRes.rows[0];
-
+// fetches associated tag names for a user profile
+async function fetchProfileTags(userId: number): Promise<string[]> {
   const tagsRes = await pool.query(
     `SELECT t.name FROM tags t
      JOIN profile_tags pt ON t.id = pt.tag_id
      WHERE pt.user_id = $1`,
     [userId]
   );
+  return tagsRes.rows.map((row) => row.name);
+}
 
+// fetches all uploaded pictures for a user profile
+async function fetchProfilePictures(userId: number): Promise<Array<{ id: number; url: string; isProfilePicture: boolean }>> {
   const picturesRes = await pool.query(
     `SELECT id, url, is_profile_picture FROM pictures WHERE user_id = $1 ORDER BY id ASC`,
     [userId]
   );
+  return picturesRes.rows.map((row) => ({
+    id: row.id,
+    url: row.url,
+    isProfilePicture: row.is_profile_picture,
+  }));
+}
 
+// calculates distance in kilometers between the viewer and the target profile
+// using the Haversine Forumla in calculateDistanceKm()
+async function calculateViewerDistance(viewerId: number, targetLatitude: any, targetLongitude: any): Promise<number | null> {
+  if (targetLatitude === null || targetLongitude === null) return null;
+
+  const viewerLocRes = await pool.query(
+    `SELECT latitude, longitude FROM profiles WHERE user_id = $1`,
+    [viewerId]
+  );
+
+  if (
+    viewerLocRes.rows.length > 0 &&
+    viewerLocRes.rows[0].latitude !== null &&
+    viewerLocRes.rows[0].longitude !== null
+  ) {
+    const vLat = parseFloat(viewerLocRes.rows[0].latitude);
+    const vLng = parseFloat(viewerLocRes.rows[0].longitude);
+    const tLat = parseFloat(targetLatitude);
+    const tLng = parseFloat(targetLongitude);
+
+    if (!isNaN(vLat) && !isNaN(vLng) && !isNaN(tLat) && !isNaN(tLng)) {
+      return calculateDistanceKm(vLat, vLng, tLat, tLng);
+    }
+  }
+  return null;
+}
+
+// checks like and mutual match status between the viewer and target user.
+async function fetchLikeAndConnectionStatus(viewerId: number, userId: number) {
+  const likeRes = await pool.query(
+    `SELECT
+       EXISTS(SELECT 1 FROM likes WHERE liker_id = $1 AND liked_id = $2) AS viewer_liked_them,
+       EXISTS(SELECT 1 FROM likes WHERE liker_id = $2 AND liked_id = $1) AS they_liked_viewer`,
+    [viewerId, userId]
+  );
+  const { viewer_liked_them, they_liked_viewer } = likeRes.rows[0];
+  return {
+    hasLikedViewer: they_liked_viewer,
+    hasLikedTarget: viewer_liked_them,
+    isConnected: viewer_liked_them && they_liked_viewer,
+  };
+}
+
+// fetches detailed user profile information
+// block checks, relations, distances, and interactions
+export async function getProfileByUserId(
+  userId: number,
+  viewerId?: number
+): Promise<UserProfileData | null> {
+  await checkBlockStatus(userId, viewerId);
+
+  const user = await fetchUserAndProfileData(userId);
+  if (!user) return null;
+
+  const tags = await fetchProfileTags(userId);
+  const pictures = await fetchProfilePictures(userId);
   const isOwner = viewerId === undefined || viewerId === userId;
 
   const profile: UserProfileData = {
     userId: user.id,
     username: user.username,
-    ...(isOwner && { email: user.email }),
+    ...(isOwner && {
+      email: user.email,
+      hasPassword: user.has_password,
+    }),
     firstName: user.first_name,
     lastName: user.last_name,
     gender: user.gender,
@@ -97,50 +176,95 @@ export async function getProfileByUserId(
     isCustomLocation: user.is_custom_location,
     isOnline: user.is_online,
     lastSeen: user.last_seen,
-    tags: tagsRes.rows.map((row) => row.name),
-    pictures: picturesRes.rows.map((row) => ({
-      id: row.id,
-      url: row.url,
-      isProfilePicture: row.is_profile_picture,
-    })),
+    tags,
+    pictures,
   };
 
   if (viewerId !== undefined && viewerId !== userId) {
-    const viewerLocRes = await pool.query(
-      `SELECT latitude, longitude FROM profiles WHERE user_id = $1`,
-      [viewerId]
-    );
-
-    if (
-      viewerLocRes.rows.length > 0 &&
-      viewerLocRes.rows[0].latitude !== null &&
-      viewerLocRes.rows[0].longitude !== null &&
-      user.latitude !== null &&
-      user.longitude !== null
-    ) {
-      const vLat = parseFloat(viewerLocRes.rows[0].latitude);
-      const vLng = parseFloat(viewerLocRes.rows[0].longitude);
-      const tLat = parseFloat(user.latitude);
-      const tLng = parseFloat(user.longitude);
-
-      if (!isNaN(vLat) && !isNaN(vLng) && !isNaN(tLat) && !isNaN(tLng)) {
-        profile.distance = calculateDistanceKm(vLat, vLng, tLat, tLng);
-      }
-    }
-
-    const likeRes = await pool.query(
-      `SELECT
-         EXISTS(SELECT 1 FROM likes WHERE liker_id = $1 AND liked_id = $2) AS viewer_liked_them,
-         EXISTS(SELECT 1 FROM likes WHERE liker_id = $2 AND liked_id = $1) AS they_liked_viewer`,
-      [viewerId, userId]
-    );
-    const { viewer_liked_them, they_liked_viewer } = likeRes.rows[0];
-    profile.hasLikedViewer = they_liked_viewer;
-    profile.hasLikedTarget = viewer_liked_them;
-    profile.isConnected = viewer_liked_them && they_liked_viewer;
+    profile.distance = await calculateViewerDistance(viewerId, user.latitude, user.longitude);
+    const interactionStatus = await fetchLikeAndConnectionStatus(viewerId, userId);
+    profile.hasLikedViewer = interactionStatus.hasLikedViewer;
+    profile.hasLikedTarget = interactionStatus.hasLikedTarget;
+    profile.isConnected = interactionStatus.isConnected;
   }
 
   return profile;
+}
+
+// validates birthdate age limits and biography length
+function validateProfilePayload(birthdate?: string, biography?: string): void {
+  if (birthdate !== undefined) {
+    const birthDateObj = new Date(birthdate);
+    if (isNaN(birthDateObj.getTime())) {
+      throw new Error('Invalid birthdate format. Expected YYYY-MM-DD.');
+    }
+    const ageMs = Date.now() - birthDateObj.getTime();
+    const calculatedAge = Math.abs(new Date(ageMs).getUTCFullYear() - 1970);
+    if (calculatedAge < 18) {
+      throw new Error('You must be at least 18 years old.');
+    }
+  }
+
+  if (biography !== undefined && biography !== null && biography.length > 500) {
+    throw new Error('Biography must not exceed 500 characters.');
+  }
+}
+
+// handles user credentials, email change checks, and verification token generation
+async function handleEmailUpdateWorkflow(client: any, userId: number, newEmail?: string) {
+  if (newEmail === undefined) {
+    return { targetEmail: null, emailChanged: false, token: null, expiresAt: null };
+  }
+
+  const targetEmail = newEmail.trim().toLowerCase();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(targetEmail)) {
+    throw new Error('Please provide a valid email address.');
+  }
+
+  const currentUserRes = await client.query(`SELECT email FROM users WHERE id = $1`, [userId]);
+  const currentEmail = currentUserRes.rows[0]?.email;
+
+  if (targetEmail === currentEmail?.toLowerCase()) {
+    return { targetEmail, emailChanged: false, token: null, expiresAt: null };
+  }
+
+  const duplicateCheck = await client.query(
+    `SELECT id FROM users WHERE (LOWER(email) = $1 OR LOWER(pending_email) = $1) AND id != $2`,
+    [targetEmail, userId]
+  );
+  if (duplicateCheck.rows.length > 0) {
+    throw new Error('Email address is already in use by another account.');
+  }
+
+  return {
+    targetEmail,
+    emailChanged: true,
+    token: crypto.randomBytes(32).toString('hex'),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  };
+}
+
+async function updateProfileTags(client: any, userId: number, tags?: string[]): Promise<void> {
+  if (!tags) return;
+
+  await client.query(`DELETE FROM profile_tags WHERE user_id = $1`, [userId]);
+
+  for (const tagName of tags) {
+    const cleanTag = tagName.trim().toLowerCase();
+    if (!cleanTag) continue;
+
+    const tagRes = await client.query(
+      `INSERT INTO tags (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+      [cleanTag]
+    );
+    const tagId = (tagRes.rows[0] as { id: number }).id;
+
+    await client.query(
+      `INSERT INTO profile_tags (user_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      [userId, tagId]
+    );
+  }
 }
 
 export async function updateProfile(
@@ -160,63 +284,16 @@ export async function updateProfile(
     tags?: string[];
   }
 ): Promise<void> {
+  validateProfilePayload(data.birthdate, data.biography);
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    // Validate Birthdate (Must be 18+)
-    if (data.birthdate !== undefined) {
-      const birthDateObj = new Date(data.birthdate);
-      if (isNaN(birthDateObj.getTime())) {
-        throw new Error('Invalid birthdate format. Expected YYYY-MM-DD.');
-      }
-      const ageMs = Date.now() - birthDateObj.getTime();
-      const ageDate = new Date(ageMs);
-      const calculatedAge = Math.abs(ageDate.getUTCFullYear() - 1970);
-      if (calculatedAge < 18) {
-        throw new Error('You must be at least 18 years old.');
-      }
-    }
+    const { targetEmail, emailChanged, token: newVerificationToken, expiresAt: tokenExpiresAt } =
+      await handleEmailUpdateWorkflow(client, userId, data.email);
 
-    // Validate Biography Length
-    if (data.biography !== undefined && data.biography !== null) {
-      if (data.biography.length > 500) {
-        throw new Error('Biography must not exceed 500 characters.');
-      }
-    }
-
-    // User Credentials & Pending Email Workflow
-    let newVerificationToken: string | null = null;
-    let tokenExpiresAt: Date | null = null;
-    let targetEmail: string | null = null;
-    let emailChanged = false;
-
-    if (data.firstName || data.lastName || data.email !== undefined) {
-      const currentUserRes = await client.query(`SELECT email FROM users WHERE id = $1`, [userId]);
-      const currentEmail = currentUserRes.rows[0]?.email;
-
-      if (data.email !== undefined) {
-        targetEmail = data.email.trim().toLowerCase();
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(targetEmail)) {
-          throw new Error('Please provide a valid email address.');
-        }
-
-        if (targetEmail !== currentEmail?.toLowerCase()) {
-          const duplicateCheck = await client.query(
-            `SELECT id FROM users WHERE (LOWER(email) = $1 OR LOWER(pending_email) = $1) AND id != $2`,
-            [targetEmail, userId]
-          );
-          if (duplicateCheck.rows.length > 0) {
-            throw new Error('Email address is already in use by another account.');
-          }
-
-          emailChanged = true;
-          newVerificationToken = crypto.randomBytes(32).toString('hex');
-          tokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-        }
-      }
-
+    if (data.firstName || data.lastName || emailChanged) {
       await client.query(
         `UPDATE users
          SET first_name = COALESCE($1, first_name),
@@ -237,12 +314,10 @@ export async function updateProfile(
       );
     }
 
-    // Profiles Table Upsert
-    const isCustom = data.isCustomLocation ?? false;
-
     const lat = data.latitude !== undefined ? data.latitude : null;
     const lng = data.longitude !== undefined ? data.longitude : null;
     const locName = data.locationName ? data.locationName.trim() : null;
+    const isCustom = data.isCustomLocation ?? false;
 
     await client.query(
       `INSERT INTO profiles (user_id, gender, sexual_preference, biography, birthdate, latitude, longitude, location_name, is_custom_location)
@@ -269,30 +344,10 @@ export async function updateProfile(
       ]
     );
 
-    // Tags Reset & Upsert
-    if (data.tags) {
-      await client.query(`DELETE FROM profile_tags WHERE user_id = $1`, [userId]);
-
-      for (const tagName of data.tags) {
-        const cleanTag = tagName.trim().toLowerCase();
-        if (!cleanTag) continue;
-
-        const tagRes = await client.query<{ id: number }>(
-          `INSERT INTO tags (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
-          [cleanTag]
-        );
-        const tagId = tagRes.rows[0].id;
-
-        await client.query(
-          `INSERT INTO profile_tags (user_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-          [userId, tagId]
-        );
-      }
-    }
+    await updateProfileTags(client, userId, data.tags);
 
     await client.query('COMMIT');
 
-    // Send Verification Email asynchronously to the NEW address if email changed
     if (newVerificationToken && targetEmail) {
       sendVerificationEmail(targetEmail, newVerificationToken).catch((err) => {
         console.error('Failed to send email verification update link:', err);
@@ -306,15 +361,7 @@ export async function updateProfile(
   }
 }
 
-export interface InteractionUserSummary {
-  userId: number;
-  username: string;
-  firstName: string;
-  lastName: string;
-  avatarUrl: string | null;
-  timestamp: Date;
-}
-
+// retrieves a list of users who have viewed the specified user's profile, ordered by timestamp
 export async function getProfileViews(userId: number): Promise<InteractionUserSummary[]> {
   const result = await pool.query(
     `SELECT u.id as user_id, u.username, u.first_name, u.last_name, v.created_at as timestamp,
@@ -336,6 +383,7 @@ export async function getProfileViews(userId: number): Promise<InteractionUserSu
   }));
 }
 
+// retrieves a list of users who have liked the specified user's profile, ordered by timestamp
 export async function getProfileLikes(userId: number): Promise<InteractionUserSummary[]> {
   const result = await pool.query(
     `SELECT u.id as user_id, u.username, u.first_name, u.last_name, l.created_at as timestamp,

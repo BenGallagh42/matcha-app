@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser'; // 1. Import cookie-parser
 import { env } from './config/env';
 import authRoutes from './modules/auth/auth.routes';
 import profilesRoutes from './modules/profiles/profiles.routes';
@@ -16,10 +17,10 @@ export const app = express();
 
 // Handle global middleware configuration
 app.use(helmet());
-// app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser()); // 2. Register cookie-parser so req.cookies is populated!
 
 // Handle serving uploaded profile pictures statically
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
