@@ -183,6 +183,20 @@ erDiagram
 - Uses a strict blocklist of 1,000 common passwords ([source](https://github.com/DavidWittman/wpxmlrpcbrute/blob/master/wordlists/1000-most-common-passwords.txt)).
 - Input passwords are converted to lowercase before checking the blocklist to prevent simple capitalization bypasses (ex: `Password123`).
 
+<details>
+<summary>Password Diagram</summary>
+
+```mermaid
+flowchart TD
+    A[User Submits Password] --> B{Check length 8-100}
+    B -->|Failed| C[Reject: Missing Uppercase / Number / Special]
+    B -->|Passed| D{Check against 1,000 Common Blocklist}
+    D -->|Found in Blocklist| E[Reject: Password is too common]
+    D -->|Safe / Not Found| F[Generate Salt & Hash via bcrypt]
+    F --> G[Store secure password_hash in PostgreSQL]
+```
+</details>
+
 ### SQL Injection
 
 - [db.ts](../../backend/src/config/db.ts)
@@ -242,6 +256,18 @@ admin' --
   - filenames are randomized using `crypto.randomBytes(16)` to generate a secure 32-character hex hash
   - completely neutralizing path traversal, collisions, and overwrites.
 
+### CSRF Protection
+
+- [auth.controller.ts](../../backend/src/modules/auth/auth.controller.ts)
+- [auth.test.ts](../../backend/test/unit/auth.test.ts)
+- `Cross-Site Request Forgery` is when a malicious website tricks a user's web browser into performing an unwanted action on a trusted site where the user is currently logged in.
+- During `GET /api/auth/42`, the server generates a high-entropy 16-byte cryptographic state using `crypto.randomBytes(16)`.
+- The state is stored in a short-lived, secure, HTTP-only cookie (`oauth_state`, 10-minute expiry, `sameSite: 'lax'`).
+- Upon callback, `handle42Callback` validates that the query parameter `state` matches the cookie state before proceeding.
+- *URL Fragment Token Transmission*: successful authentication tokens are appended to the frontend URL via a fragment (`#token=`) instead of a query parameter (`?token=`).
+- Because URL fragments are handled entirely on the client side and are never transmitted to the server or recorded in browser history/access logs, sensitive JWT sessions remain protected from leaks.
+- Clicking "Deny" on the 42 auth page or trying to log in when OAuth environment variables are unconfigured triggers an immediate redirect back to the frontend login page with a clean error message.
+
 ## Account
 
 ### Authentification
@@ -252,6 +278,45 @@ admin' --
 - `jsonwebtoken` issues 24h session tokens containing `userId` and `username`.
 - Generates a secure 32-byte token with `crypto.randomBytes` for email validation and 1h password resets.
 - Validates credentials using `bcrypt.compare()` and blocks access if `is_verified` is false.
+
+### 42OAuth
+
+<details>
+<summary>42 OAuth Sequence Diagram</summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant User
+    participant Frontend
+    participant Backend
+    participant Intra as 42 Intra API
+
+    User->>Frontend: Clicks "Sign in with 42"
+    Frontend->>Backend: GET /api/auth/42
+    Note over Backend: Validates configuration,<br/>generates secure CSRF state cookie
+    Backend-->>Frontend: Redirects to 42 Authorize URL (+ state)
+    Frontend-->>User: Redirects browser to 42 login page
+
+    User->>Intra: Authenticates & grants access
+    Intra-->>Frontend: Redirects to callback (?code=&state=)
+
+    Frontend->>Backend: GET /api/auth/42/callback
+    Note over Backend: Verifies state cookie (CSRF check),<br/>handles ?error= if denied
+
+    Backend->>Intra: POST /oauth/token (Exchange code)
+    Intra-->>Backend: Returns access_token
+
+    Backend->>Intra: GET /v2/me (Fetch user profile)
+    Intra-->>Backend: Returns 42 user metadata
+
+    Note over Backend: Matches by fortytwo_id,<br/>resolves unique username, creates user (password_hash = NULL)
+
+    Backend-->>Frontend: Redirects to /auth/success#token=JWT
+    Note over Frontend: Reads token from URL fragment<br/>(hidden from server logs & browser history)
+    Frontend-->>User: Session established & logged in
+```
+</details>
 
 ### Management
 - [auth.service.ts](../../backend/src/modules/auth/auth.service.ts)
