@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { updateProfile, getProfileByUserId } from '../../src/modules/profiles/profiles.service';
-import { verifyEmailToken } from '../../src/modules/auth/auth.service';
+import { updateProfile, getProfileByUserId, changePassword } from '../../src/modules/profiles/profiles.service';
+import { verifyEmailToken, authenticateUser } from '../../src/modules/auth/auth.service';
 import { reportUser } from '../../src/modules/interactions/interactions.service';
 import { ChatGateway } from '../../src/modules/chat/chat.gateway';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../../src/utils/mailer';
@@ -44,6 +44,34 @@ describe('Matcha Backend Security & Data Integrity Fixes', () => {
         expect.stringContaining('UPDATE users'),
         expect.arrayContaining(['valid_token_123'])
       );
+    });
+  });
+
+  describe('42 Account Authentication Restrictions', () => {
+    it('should reject password login on a 42-only account with code "use_42"', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ id: 1, username: 'fortytwo_user', email: 'user@42.fr', password_hash: null, is_verified: true }]
+      } as any);
+
+      await expect(authenticateUser({ username: 'fortytwo_user', password: 'AnyPassword123!' }))
+        .rejects
+        .toMatchObject({
+          code: 'use_42',
+          message: expect.stringContaining('Use Sign in with 42')
+        });
+    });
+
+    it('should reject password changes on a 42-only account with code "use_42"', async () => {
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ password_hash: null }]
+      } as any);
+
+      await expect(changePassword(1, 'OldPass123!', 'NewPass123!'))
+        .rejects
+        .toMatchObject({
+          code: 'use_42',
+          message: expect.stringContaining('signs in with 42')
+        });
     });
   });
 

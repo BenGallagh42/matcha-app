@@ -101,7 +101,10 @@ export async function authenticateUser(data: LoginUserData): Promise<{ token: st
   const user = result.rows[0];
 
   if (!user.password_hash) {
-    throw new Error('Invalid credentials');
+    const error: any = new Error('This account was created with 42. Use Sign in with 42.');
+    error.statusCode = 401;
+    error.code = 'use_42';
+    throw error;
   }
 
   const isValidPassword = await comparePassword(data.password, user.password_hash);
