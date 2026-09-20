@@ -428,6 +428,12 @@ export async function changePassword(
     throw new AppError('Account not found.', 404);
   }
 
+  if (!row.password_hash) {
+    const error: any = new AppError('This account signs in with 42 and has no Matcha password to change.', 403);
+    error.code = 'use_42';
+    throw error;
+  }
+
   const matches = await comparePassword(currentPassword, row.password_hash);
   if (!matches) {
     throw new AppError('Your current password is not correct.', 403);
