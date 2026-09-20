@@ -148,7 +148,7 @@ so without this the badge would keep counting a message plainly on screen.
 
 ## Bonus: signing in with 42
 
-Tony built the OAuth exchange on the backend; the frontend has two jobs.
+Tony built the OAuth exchange on the backend. What the frontend owns:
 
 **The button is a plain `<a href="/api/auth/42">`, not a router `Link`.** The backend answers with a
 redirect to the 42 intranet, which only a real page load follows. The path is relative, so it goes
@@ -165,19 +165,22 @@ address bar. Declining on 42 gets its own sentence, because "access_denied" tell
 Matcha password. Signing in with 42 never hands us the 42 password - it is typed on 42's own site -
 so someone typing it into our forms is the case to design for:
 
-- the change-password section explains this instead of showing a form that can only fail;
-- the login page adds a line pointing at the 42 button after every refused password;
-- the reset page says there is nothing to reset for a 42 account.
+- the change-password section explains this instead of showing a form that can only fail, as soon
+  as `/me` answers `hasPassword: false`;
+- the login page shows the server's own sentence and points at the 42 button;
+- both reset screens say there is nothing to reset for a 42 account.
 
 **The server names that case with a code.** A refused login for a 42 account comes back as
 `{ error, code: "use_42" }`; `client.ts` keeps `code` on the `ApiError`, and the login page shows the
 message, highlights the 42 button and moves the focus to it - the password field is useless for
 that account. Saying this does not reveal who is registered any more than the app already does:
-registration answers "Email or username is already taken", as every sign-up form must. Until the
-backend sends the code, the page adds a reminder about the 42 button after every refused password.
+registration answers "Email or username is already taken", as every sign-up form must. A wrong
+password on a normal account still gets nothing but "Invalid credentials".
 
-**The reset page still answers the same way for everyone.** That choice predates 42 and stays: the
-email tells a 42 account the truth, and only the owner of the inbox reads it.
+**The reset page still answers the same way for everyone**, before and after submitting: that choice
+predates 42 and stays. No email is ever sent for an account with no password, so both screens carry
+the same line for everybody, saying a 42 account will get no link. Shown to all, it tells nobody
+anything about the address they typed.
 
 **A refused session now says so.** When the server rejects a stored token - expired, or forged - the
 app lands on `/login`. It used to arrive there with no word of explanation. A flag in

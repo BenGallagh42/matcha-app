@@ -53,6 +53,8 @@ crash.
 - [ ] Wrong password → refused, existing session elsewhere is unaffected
 - [ ] Log out is one click, from **every** page (header on desktop, tab bar on mobile)
 - [ ] After logout, going back to `/browse` redirects to login
+- [ ] Put garbage in `localStorage['matcha.token']` and reload: the login page says the session ended
+- [ ] Log out normally: the login page shows no such message
 - [ ] "Forgot your password" → same confirmation message whether or not the address exists
 - [ ] Open the reset link, set a new password → works; the **old** password no longer does
 
@@ -239,19 +241,26 @@ All five, each within 10 seconds and without reloading:
 
 ## 18. Bonus: signing in with 42
 
-Needs the three `FORTYTWO_*` variables in `.env`, and the backend on the port the 42 app is
-registered with.
+Needs the three `FORTYTWO_*` variables in `.env`, and the backend published on the port the 42
+application is registered with. Leave them empty and the button answers that it is not configured,
+rather than breaking the site.
 
-- [ ] "Sign in with 42" on the login page leads to the 42 intranet
-- [ ] Authorising brings you back signed in, on your profile setup the first time
-- [ ] The back button afterwards never shows an address containing the token
-- [ ] Declining on 42 brings you back to the login page with a sentence explaining it
+- [ ] "Sign in with 42" leads to the 42 intranet
+- [ ] Authorising brings you back signed in, and on profile setup the first time
+- [ ] The address bar never shows the token, and the back button never brings it back
+- [ ] Declining on 42 returns to the login page with a sentence, not a page of JSON
 - [ ] Refreshing the login page after an error does not show the error again
-- [ ] A wrong password on the login page also reminds you of the 42 button
+- [ ] A password login on a 42 account names that case and highlights the 42 button
+- [ ] A wrong password on a normal account says only "Invalid credentials", with no 42 noise
 - [ ] Signed in with 42, the profile's password section explains there is no Matcha password
-- [ ] The reset page says there is no password to reset for a 42 account
-- [ ] Put garbage in `localStorage['matcha.token']` and reload: the login page says the session ended
-- [ ] Log out normally: the login page shows no such message
+- [ ] Both reset screens say a 42 account gets no link, before and after submitting
+- [ ] Asking to reset a 42 account still gives the same confirmation as any other address
+
+Be ready to explain, since neither is testable with one 42 account:
+
+- accounts are matched on the 42 user id, never on the login name, so a 42 login that happens to
+  match someone's Matcha username cannot take that account over
+- the callback is refused unless it carries back the `state` the server issued
 
 ## 19. Error handling
 

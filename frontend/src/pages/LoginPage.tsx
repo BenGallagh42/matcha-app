@@ -71,10 +71,8 @@ export default function LoginPage() {
   // whole-form problem and goes above the button.
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : null;
   const formError = error && !fieldErrors ? error.message : null;
-  // The server names a 42 account with code "use_42"; then its message says it all.
+  // The server names a 42 account with code "use_42", and its message says it all.
   const uses42 = error instanceof ApiError && error.code === 'use_42';
-  // Until the backend sends that code, every refusal carries a reminder instead.
-  const wrongCredentials = error instanceof ApiError && error.status === 401 && !uses42;
 
   // The password field is useless for that account, so the fix gets the focus.
   const fortyTwoLink = useRef<HTMLAnchorElement>(null);
@@ -108,14 +106,9 @@ export default function LoginPage() {
         />
 
         {formError && (
-          <div role="alert" className="rounded-lg bg-rose-soft px-3 py-2 text-sm text-rose">
-            <p>{formError}</p>
-            {wrongCredentials && (
-              <p className="mt-1 text-ink/80">
-                Created your account with 42? It has no Matcha password - use Sign in with 42 below.
-              </p>
-            )}
-          </div>
+          <p role="alert" className="rounded-lg bg-rose-soft px-3 py-2 text-sm text-rose">
+            {formError}
+          </p>
         )}
 
         <PrimaryButton type="submit" busy={busy} busyLabel="Signing in…">
