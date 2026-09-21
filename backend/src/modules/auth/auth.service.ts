@@ -1,9 +1,11 @@
 import crypto from 'crypto';
-import jwt from 'jsonwebtoken';
+import jwt, { SignOptions } from 'jsonwebtoken';
+import { PoolClient } from 'pg';
 import pool from '../../config/db';
 import { env } from '../../config/env';
 import { hashPassword, comparePassword, validatePasswordPolicy } from '../../utils/password.util';
 import { sendVerificationEmail, sendPasswordResetEmail } from '../../utils/mailer';
+import { AppError } from '../../utils/errors';
 
 export interface RegisterUserData {
   email: string;
@@ -54,7 +56,7 @@ export async function registerUser(data: RegisterUserData): Promise<{ id: number
 
     await client.query('COMMIT');
 
-    sendVerificationEmail(user.email, verificationToken).catch((err) => {
+    sendVerificationEmail(user.email, verificationToken).catch((err: unknown) => {
       console.error('Failed to send verification email during registration:', err);
     });
 
@@ -101,10 +103,7 @@ export async function authenticateUser(data: LoginUserData): Promise<{ token: st
   const user = result.rows[0];
 
   if (!user.password_hash) {
-    const error: any = new Error('This account was created with 42. Use Sign in with 42.');
-    error.statusCode = 401;
-    error.code = 'use_42';
-    throw error;
+    throw new AppError('This account was created with 42. Use Sign in with 42.', 401, 'use_42');
   }
 
   const isValidPassword = await comparePassword(data.password, user.password_hash);
@@ -119,7 +118,7 @@ export async function authenticateUser(data: LoginUserData): Promise<{ token: st
   const token = jwt.sign(
     { userId: user.id, username: user.username },
     env.JWT_SECRET,
-    { expiresIn: (env.JWT_EXPIRES_IN as any) || '7d' }
+    { expiresIn: (env.JWT_EXPIRES_IN as SignOptions['expiresIn']) || '7d' }
   );
 
   return {
@@ -237,7 +236,7 @@ async function handleIntraProfileFetch(accessToken: string): Promise<{
 }
 
 // resolves username collisions by appending unique numeric suffixes for 42 accounts
-async function handleUsernameResolution(client: any, baseLogin: string): Promise<string> {
+async function handleUsernameResolution(client: PoolClient, baseLogin: string): Promise<string> {
   let username = baseLogin;
   let suffix = 0;
   while (true) {
@@ -252,7 +251,7 @@ async function handleUsernameResolution(client: any, baseLogin: string): Promise
 }
 
 // creates a new user record and profile linked to a 42 Intra account ID
-async function handle42UserCreation(client: any, intraUser: {
+async function handle42UserCreation(client: PoolClient, intraUser: {
   id: number;
   login: string;
   email: string;
@@ -291,7 +290,7 @@ async function handle42UserCreation(client: any, intraUser: {
   return user;
 }
 
-// authenticates  a user account via 42 OAuth and returns a session JWT.
+// authenticates a user account via 42 OAuth and returns a session JWT.
 export async function authenticateWith42(code: string): Promise<{ token: string; user: { id: number; username: string; email: string } }> {
   const accessToken = await handleTokenExchange(code);
   const intraUser = await handleIntraProfileFetch(accessToken);
@@ -316,7 +315,7 @@ export async function authenticateWith42(code: string): Promise<{ token: string;
     const token = jwt.sign(
       { userId: user.id, username: user.username },
       env.JWT_SECRET,
-      { expiresIn: (env.JWT_EXPIRES_IN as any) || '7d' }
+      { expiresIn: (env.JWT_EXPIRES_IN as SignOptions['expiresIn']) || '7d' }
     );
 
     return {
@@ -327,7 +326,7 @@ export async function authenticateWith42(code: string): Promise<{ token: string;
         email: user.email,
       },
     };
-  } catch (err) {
+  } catch (err: unknown) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
