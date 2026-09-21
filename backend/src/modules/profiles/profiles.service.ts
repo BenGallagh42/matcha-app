@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { PoolClient } from 'pg';
 import pool from '../../config/db';
 import { sendVerificationEmail } from '../../utils/mailer';
 import { calculateDistanceKm } from '../../utils/distance.util';
@@ -55,7 +56,7 @@ async function checkBlockStatus(userId: number, viewerId?: number): Promise<void
 }
 
 // fetches the core user and profile record from PostgreSQL
-async function fetchUserAndProfileData(userId: number): Promise<any> {
+async function fetchUserAndProfileData(userId: number) {
   const userRes = await pool.query(
     `SELECT u.id, u.username, u.email, u.first_name, u.last_name,
             (u.password_hash IS NOT NULL) as has_password,
@@ -96,8 +97,8 @@ async function fetchProfilePictures(userId: number): Promise<Array<{ id: number;
 }
 
 // calculates distance in kilometers between the viewer and the target profile
-// using the Haversine Forumla in calculateDistanceKm()
-async function calculateViewerDistance(viewerId: number, targetLatitude: any, targetLongitude: any): Promise<number | null> {
+// using the Haversine Formula in calculateDistanceKm()
+async function calculateViewerDistance(viewerId: number, targetLatitude: number | null, targetLongitude: number | null): Promise<number | null> {
   if (targetLatitude === null || targetLongitude === null) return null;
 
   const viewerLocRes = await pool.query(
@@ -112,8 +113,8 @@ async function calculateViewerDistance(viewerId: number, targetLatitude: any, ta
   ) {
     const vLat = parseFloat(viewerLocRes.rows[0].latitude);
     const vLng = parseFloat(viewerLocRes.rows[0].longitude);
-    const tLat = parseFloat(targetLatitude);
-    const tLng = parseFloat(targetLongitude);
+    const tLat = parseFloat(targetLatitude.toString());
+    const tLng = parseFloat(targetLongitude.toString());
 
     if (!isNaN(vLat) && !isNaN(vLng) && !isNaN(tLat) && !isNaN(tLng)) {
       return calculateDistanceKm(vLat, vLng, tLat, tLng);
@@ -211,7 +212,7 @@ function validateProfilePayload(birthdate?: string, biography?: string): void {
 }
 
 // handles user credentials, email change checks, and verification token generation
-async function handleEmailUpdateWorkflow(client: any, userId: number, newEmail?: string) {
+async function handleEmailUpdateWorkflow(client: PoolClient, userId: number, newEmail?: string) {
   if (newEmail === undefined) {
     return { targetEmail: null, emailChanged: false, token: null, expiresAt: null };
   }
@@ -245,7 +246,7 @@ async function handleEmailUpdateWorkflow(client: any, userId: number, newEmail?:
   };
 }
 
-async function updateProfileTags(client: any, userId: number, tags?: string[]): Promise<void> {
+async function updateProfileTags(client: PoolClient, userId: number, tags?: string[]): Promise<void> {
   if (!tags) return;
 
   await client.query(`DELETE FROM profile_tags WHERE user_id = $1`, [userId]);
@@ -349,7 +350,7 @@ export async function updateProfile(
     await client.query('COMMIT');
 
     if (newVerificationToken && targetEmail) {
-      sendVerificationEmail(targetEmail, newVerificationToken).catch((err) => {
+      sendVerificationEmail(targetEmail, newVerificationToken).catch((err: unknown) => {
         console.error('Failed to send email verification update link:', err);
       });
     }
@@ -429,7 +430,7 @@ export async function changePassword(
   }
 
   if (!row.password_hash) {
-    const error: any = new AppError('This account signs in with 42 and has no Matcha password to change.', 403);
+    const error = new AppError('This account signs in with 42 and has no Matcha password to change.', 403) as AppError & { code?: string };
     error.code = 'use_42';
     throw error;
   }
