@@ -108,14 +108,20 @@ export async function queryIsProfileComplete(userId: number): Promise<boolean> {
     [userId]
   );
 
-  if (result.rows.length === 0) return false;
+  if (result.rows.length === 0)
+    return false;
 
   const profile = result.rows[0];
   const avatarCount = parseInt(profile.avatar_count, 10);
 
-  if (!profile.gender || !profile.sexual_preference || !profile.biography) return false;
-  if (profile.latitude === null || profile.longitude === null) return false;
-  if (isNaN(avatarCount) || avatarCount === 0) return false;
+  if (!profile.gender || !profile.sexual_preference || !profile.biography)
+    return false;
+
+  if (profile.latitude === null || profile.longitude === null)
+    return false;
+
+  if (isNaN(avatarCount) || avatarCount === 0)
+    return false;
 
   return true;
 }
