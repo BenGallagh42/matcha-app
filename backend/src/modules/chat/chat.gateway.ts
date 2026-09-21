@@ -1,5 +1,5 @@
-import { Server as HttpServer } from 'http';
-import { WebSocketServer, WebSocket } from 'ws';
+import { Server as HttpServer, IncomingMessage } from 'http';
+import { WebSocketServer, WebSocket, RawData } from 'ws';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import * as chatService from './chat.service';
@@ -34,20 +34,21 @@ export class ChatGateway {
   }
 
   private init() {
-    this.wss.on('connection', async (ws: AuthenticatedSocket, req) => {
-      if (!this.authenticateSocket(ws, req)) return;
+    this.wss.on('connection', async (ws: AuthenticatedSocket, req: IncomingMessage) => {
+      if (!this.authenticateSocket(ws, req))
+        return;
 
       await this.handleConnection(ws);
 
       ws.on('pong', () => { ws.isAlive = true; });
-      ws.on('message', async (data) => this.routeIncomingMessage(ws, data));
+      ws.on('message', async (data: RawData) => this.routeIncomingMessage(ws, data));
       ws.on('close', async () => this.handleDisconnection(ws));
     });
 
     this.startHeartbeat();
   }
 
-  private authenticateSocket(ws: AuthenticatedSocket, req: any): boolean {
+  private authenticateSocket(ws: AuthenticatedSocket, req: IncomingMessage): boolean {
     const queryString = req.url?.split('?')[1] || '';
     const token = new URLSearchParams(queryString).get('token');
 
@@ -89,10 +90,12 @@ export class ChatGateway {
 
   private async handleDisconnection(ws: AuthenticatedSocket) {
     const userId = ws.userId;
-    if (!userId) return;
+    if (!userId)
+      return;
 
     const sockets = this.clients.get(userId);
-    if (!sockets) return;
+    if (!sockets)
+      return;
 
     sockets.delete(ws);
 
@@ -119,7 +122,7 @@ export class ChatGateway {
     }, 30_000);
   }
 
-  private async routeIncomingMessage(ws: AuthenticatedSocket, data: any) {
+  private async routeIncomingMessage(ws: AuthenticatedSocket, data: RawData) {
     try {
       const payload = JSON.parse(data.toString()) as IncomingSocketPayload;
 
@@ -127,18 +130,19 @@ export class ChatGateway {
         await this.handleChatMessage(ws, payload);
       }
     } catch {
-      // FIX: Change 'Invalid payload format' back to 'Invalid payload'
       ws.send(JSON.stringify({ type: 'error', message: 'Invalid payload' }));
     }
   }
 
   private async handleChatMessage(sender: AuthenticatedSocket, payload: IncomingSocketPayload) {
-    if (!sender.userId) return;
+    if (!sender.userId)
+      return;
 
     const recipientId = payload.recipientId;
     const trimmedContent = payload.content?.trim();
 
-    if (!recipientId || !trimmedContent) return;
+    if (!recipientId || !trimmedContent)
+      return;
 
     if (trimmedContent.length > 2000) {
       sender.send(JSON.stringify({ type: 'error', message: 'Message is too long (max 2000 characters)' }));
@@ -184,7 +188,7 @@ export class ChatGateway {
     return null;
   }
 
-  private sendToUser(userId: number, payload: string) {
+    private sendToUser(userId: number, payload: string) {
     const sockets = this.clients.get(userId);
     if (sockets) {
       sockets.forEach((ws) => {
