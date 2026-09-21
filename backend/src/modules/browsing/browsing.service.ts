@@ -153,7 +153,7 @@ async function queryCurrentUserContext(userId: number): Promise<CurrentUserConte
   };
 }
 
-function queryBuildCandidates(userId: number, currentUser: CurrentUserContext, filters: BrowsingFilters): { query: string; params: any[] } {
+function queryBuildCandidates(userId: number, currentUser: CurrentUserContext, filters: BrowsingFilters): { query: string; params: (string | number | string[])[] } {
   let query = `
     SELECT u.id, u.username, u.first_name, u.last_name, p.is_online,
            p.gender, COALESCE(p.sexual_preference, 'bisexual') as sexual_preference,
@@ -185,7 +185,7 @@ function queryBuildCandidates(userId: number, currentUser: CurrentUserContext, f
   const prefTarget = currentUser.sexual_preference === 'male' ? 'male' : currentUser.sexual_preference === 'female' ? 'female' : 'bisexual';
   const genderTarget = currentUser.gender;
 
-  const params: any[] = [userId, prefTarget, genderTarget];
+  const params: (string | number | string[])[] = [userId, prefTarget, genderTarget];
 
   if (filters.minAge) {
     params.push(Number(filters.minAge));
