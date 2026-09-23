@@ -19,26 +19,17 @@ Instead of relying on a single sorting factor like distance alone, Matcha evalua
 
 ```mermaid
 graph TD
-    A[Fetch Discovery Candidates] --> B[Calculate Metrics for Each Candidate]
-
-    subgraph Evaluation Flow ["Multi-Criteria Pipeline"]
-        B --> C1[Distance Score Component]
-        B --> C2[Shared Tags Score Component]
-        B --> C3[Fame Rating Score Component]
+    subgraph Factors
+        F1[Distance <br/> <i>Haversine Formula</i>]
+        F2[Shared Interests / Tags]
+        F3[Fame Rating]
     end
 
-    C1 --> D[Compute Weighted Match Score]
-    C2 --> D
-    C3 --> D
+    F1 --> ScoreEngine((Matching Algorithm))
+    F2 --> ScoreEngine
+    F3 --> ScoreEngine
 
-    D --> E{User Sort Selection?}
-
-    E -- No explicit sort --> F[Sort by Match Score Descending]
-    E -- Manual override chosen --> G[Sort by Selected Field: Age, Distance, Fame, or Tags]
-
-    F --> H[Return Sorted Discovery Feed]
-    G --> H
-
+    ScoreEngine --> Output([MatchingScore %])
 ```
 
 ---

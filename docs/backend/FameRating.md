@@ -8,6 +8,18 @@ Matcha calculates a dynamic **Fame Rating** (from 0 to 100) for every user to me
 
 ---
 
+## Diagram
+
+```mermaid
+graph TD
+    Interactions[User Profile Interactions] --> A[Likes Received]
+    Interactions --> B[Matches Made]
+    Interactions --> C[Profile Views]
+
+    A & B & C --> Formula["Fame Score Formula"]
+    Formula --> Result([Fame Rating Value])
+```
+
 ## The Formula & Calculation
 
 The rating is computed using a base score combined with weighted interaction counts, then clamped to a strict **0 to 100 scale**:
