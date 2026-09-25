@@ -11,6 +11,17 @@ export interface MessageRow {
   created_at: Date;
 }
 
+interface ConversationRow {
+  matchUserId: number;
+  matchUsername: string;
+  matchFirstName: string;
+  matchLastName: string;
+  avatarUrl: string | null;
+  lastMessage: string | null;
+  lastMessageCreatedAt: Date | string | null;
+  unreadCount: number | string;
+}
+
 export async function checkMutualMatch(userId1: number, userId2: number): Promise<boolean> {
   const result = await pool.query<{ liker_id: number }>(
     `SELECT liker_id FROM likes
@@ -26,7 +37,7 @@ export async function checkMutualMatch(userId1: number, userId2: number): Promis
 export async function sendMessage(senderId: number, receiverId: number, content: string): Promise<MessageRow> {
   const trimmedContent = content.trim();
   if (trimmedContent.length > 2000) {
-    throw new Error('Message content cannot exceed 2000 characters.')
+    throw new Error('Message content cannot exceed 2000 characters.');
   }
 
   const isMatched = await checkMutualMatch(senderId, receiverId);
@@ -50,7 +61,7 @@ export async function sendMessage(senderId: number, receiverId: number, content:
       'message',
       'You received a new message'
     );
-  } catch (err) {
+  } catch (err: unknown) {
     // fallback for mocked test environments
   }
 
@@ -144,18 +155,18 @@ export async function getUserConversations(userId: number): Promise<Conversation
     ORDER BY lm.created_at DESC NULLS LAST, u.username ASC;
   `;
 
-  const result = await pool.query<any>(query, [userId]);
+  const result = await pool.query<ConversationRow>(query, [userId]);
 
-  return result.rows.map((row: any) => ({
-    matchUserId: Number(row.matchUserId ?? row.match_user_id ?? row.id),
-    matchUsername: String(row.matchUsername ?? row.match_username ?? row.username ?? ''),
-    matchFirstName: String(row.matchFirstName ?? row.match_first_name ?? row.first_name ?? ''),
-    matchLastName: String(row.matchLastName ?? row.match_last_name ?? row.last_name ?? ''),
-    avatarUrl: row.avatarUrl ?? row.avatar_url ?? null,
-    lastMessage: row.lastMessage ?? row.last_message ?? null,
+  return result.rows.map((row: ConversationRow): ConversationSummary => ({
+    matchUserId: Number(row.matchUserId),
+    matchUsername: String(row.matchUsername ?? ''),
+    matchFirstName: String(row.matchFirstName ?? ''),
+    matchLastName: String(row.matchLastName ?? ''),
+    avatarUrl: row.avatarUrl ?? null,
+    lastMessage: row.lastMessage ?? null,
     lastMessageCreatedAt: row.lastMessageCreatedAt
       ? new Date(row.lastMessageCreatedAt).toISOString()
       : null,
-    unreadCount: Number(row.unreadCount ?? row.unread_count ?? 0)
+    unreadCount: Number(row.unreadCount ?? 0)
   }));
 }

@@ -2,11 +2,14 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 
+// defines the token
 export interface JwtPayload {
   userId: number;
   username: string;
 }
 
+// adds user property to Request object
+// optional chaining as the req first hits the server, middleware creates it
 export interface AuthenticatedRequest extends Request {
   user?: JwtPayload;
 }

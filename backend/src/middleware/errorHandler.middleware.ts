@@ -2,6 +2,12 @@ import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../utils/errors';
 import multer from 'multer';
 
+// defines error JSON response
+interface ErrorResponse {
+  error: string;
+  code?: string;
+}
+
 const DOMAIN_ERROR_STATUS: Record<string, number> = {
   'Profile incomplete': 403,
   'Profile not found': 404,
@@ -27,14 +33,22 @@ const DOMAIN_ERROR_STATUS: Record<string, number> = {
 };
 
 export function errorHandler(
-  err: any,
+  err: unknown,
   _req: Request,
   res: Response,
   _next: NextFunction
 ) {
   // Handle custom AppErrors
   if (err instanceof AppError) {
-    res.status(err.status).json({ error: err.message });
+    const responsePayload: ErrorResponse = {
+      error: err.message
+    };
+
+    if (err.code) {
+      responsePayload.code = err.code;
+    }
+
+    res.status(err.status).json(responsePayload);
     return;
   }
 
@@ -48,26 +62,26 @@ export function errorHandler(
     }
   }
 
-  // Handle static missing files or explicit 404 errors
-  if (err.code === 'ENOENT' || err.status === 404) {
+  const e = err as { code?: string; status?: number };
+
+  // Handle static missing files or explicit 404 errors safely
+  if (e?.code === 'ENOENT' || e?.status === 404) {
     res.status(404).json({ error: 'File or resource not found' });
     return;
   }
-
   // Handle multer / file upload errors
-  if (err instanceof multer.MulterError || (err.message && err.message.includes('Invalid file type'))) {
+  if (err instanceof multer.MulterError || (err instanceof Error && err.message.includes('Invalid file type'))) {
     res.status(400).json({ error: err.message });
     return;
   }
 
-  // Handle PostgreSQL foreign key violation error
-  if (err.code === '23503') {
+  // Handle PostgreSQL foreign key/unique constraint errors safely
+  if (e?.code === '23503') {
     res.status(404).json({ error: 'The requested user or resource does not exist.' });
     return;
   }
 
-  // Handle PostgreSQL unique constraint violation error
-  if (err.code === '23505') {
+  if (e?.code === '23505') {
     res.status(409).json({ error: 'This resource already exists.' });
     return;
   }

@@ -1,10 +1,12 @@
 export class AppError extends Error {
-  status: number;
+  public status: number;
+  public code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
-    this.name = 'AppError';
     this.status = status;
-    Object.setPrototypeOf(this, AppError.prototype);
+    this.code = code;
+
+    Object.setPrototypeOf(this, new.target.prototype);
   }
 }

@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { validateRegisterPayload, validateLoginPayload, validateForgotPasswordPayload, validateResetPasswordPayload } from '../../validators/auth.validators';
 import * as authService from './auth.service';
@@ -13,7 +13,7 @@ function getErrorMessage(err: unknown, defaultMessage: string): string {
 }
 
 // validates registration payload, creates the user account, and returns success response
-export async function handleRegister(req: Request, res: Response): Promise<void> {
+export async function handleRegister(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const validation = validateRegisterPayload(req.body);
     if (!validation.isValid) {
@@ -32,7 +32,7 @@ export async function handleRegister(req: Request, res: Response): Promise<void>
 }
 
 // verifies a user's email address using the token provided in query parameters
-export async function handleVerifyEmail(req: Request, res: Response): Promise<void> {
+export async function handleVerifyEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const token = req.query.token as string;
     if (!token) {
@@ -48,7 +48,7 @@ export async function handleVerifyEmail(req: Request, res: Response): Promise<vo
 }
 
 // validates login credentials, authenticates the user, and returns a session JWT
-export async function handleLogin(req: Request, res: Response): Promise<void> {
+export async function handleLogin(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const validation = validateLoginPayload(req.body);
     if (!validation.isValid) {
@@ -59,17 +59,13 @@ export async function handleLogin(req: Request, res: Response): Promise<void> {
     const result = await authService.authenticateUser(req.body);
     res.json(result);
   } catch (err: unknown) {
-    const statusCode = (err as any).statusCode || 401;
-    const responseBody: any = { error: getErrorMessage(err, 'Login failed') };
-    if ((err as any).code) {
-      responseBody.code = (err as any).code;
-    }
-    res.status(statusCode).json(responseBody);
+    // Forward the error to the global errorHandler
+    next(err);
   }
 }
 
 // validates email payload and triggers a password reset email if the account exists
-export async function handleRequestPasswordReset(req: Request, res: Response): Promise<void> {
+export async function handleRequestPasswordReset(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const validation = validateForgotPasswordPayload(req.body);
     if (!validation.isValid) {
@@ -86,7 +82,7 @@ export async function handleRequestPasswordReset(req: Request, res: Response): P
 }
 
 // validates the new password and reset token to update the user's password
-export async function handleConfirmPasswordReset(req: Request, res: Response): Promise<void> {
+export async function handleConfirmPasswordReset(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const validation = validateResetPasswordPayload(req.body);
     if (!validation.isValid) {
@@ -181,7 +177,7 @@ export async function redirectTo42(req: Request, res: Response): Promise<void> {
 }
 
 // processes the 42 OAuth callback, validates state, and completes authentication
-export async function handle42Callback(req: Request, res: Response): Promise<void> {
+export async function handle42Callback(req: Request, res: Response, next: NextFunction): Promise<void> {
   const clientBase = env.FRONTEND_URL;
 
   if (!checkOAuthConfiguration(res, clientBase)) {

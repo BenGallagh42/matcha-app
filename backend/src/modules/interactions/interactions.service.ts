@@ -1,3 +1,4 @@
+import { PoolClient } from 'pg';
 import pool from '../../config/db';
 import { createNotification } from '../notifications/notifications.service';
 import { recalculateUserFameRating } from '../../utils/fameRating.util';
@@ -93,7 +94,7 @@ async function checkBlockStatus(viewerId: number, viewedId: number): Promise<boo
   return blockCheck.rows.length > 0;
 }
 
-async function checkRecentProfileView(client: any, viewerId: number, viewedId: number): Promise<boolean> {
+async function checkRecentProfileView(client: PoolClient, viewerId: number, viewedId: number): Promise<boolean> {
   const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
   const recentViewRes = await client.query(
     `SELECT 1 FROM views
@@ -104,7 +105,7 @@ async function checkRecentProfileView(client: any, viewerId: number, viewedId: n
   return recentViewRes.rows.length > 0;
 }
 
-async function handleViewInsertion(client: any, viewerId: number, viewedId: number): Promise<void> {
+async function handleViewInsertion(client: PoolClient, viewerId: number, viewedId: number): Promise<void> {
   await client.query(
     `INSERT INTO views (viewer_id, viewed_id) VALUES ($1, $2)`,
     [viewerId, viewedId]
@@ -170,8 +171,9 @@ export async function reportUser(
       [reporterId, reportedId, reason]
     );
     return result.rows[0];
-  } catch (err: any) {
-    if (err.code === '23505') {
+  } catch (err: unknown) {
+    const dbErr = err as { code?: string };
+    if (dbErr.code === '23505') {
       throw new Error('You have already reported this user');
     }
     throw err;
@@ -187,19 +189,16 @@ export async function blockUser(blockerId: number, blockedId: number): Promise<v
   try {
     await client.query('BEGIN');
 
-    // 1. Insert block record
     await client.query(
       `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
       [blockerId, blockedId]
     );
 
-    // 2. Remove any existing mutual likes
     await client.query(
       `DELETE FROM likes WHERE (liker_id = $1 AND liked_id = $2) OR (liker_id = $2 AND liked_id = $1)`,
       [blockerId, blockedId]
     );
 
-    // 3. Purge existing notifications between them so stale alerts don't outlive the block
     await client.query(
       `DELETE FROM notifications
        WHERE (user_id = $1 AND sender_id = $2) OR (user_id = $2 AND sender_id = $1)`,

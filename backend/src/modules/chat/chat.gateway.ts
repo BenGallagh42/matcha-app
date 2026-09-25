@@ -1,5 +1,5 @@
-import { Server as HttpServer } from 'http';
-import { WebSocketServer, WebSocket } from 'ws';
+import { Server as HttpServer, IncomingMessage } from 'http';
+import { WebSocketServer, WebSocket, RawData } from 'ws';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env';
 import * as chatService from './chat.service';
@@ -17,11 +17,10 @@ interface IncomingSocketPayload {
   content?: string;
 }
 
-let chatGatewayInstance: ChatGateway | null = null;
-
-/** A burst of a few lines in a row is normal; a hundred in two seconds is not. */
 const MESSAGE_WINDOW_MS = 20_000;
 const MESSAGE_LIMIT = 10;
+
+let chatGatewayInstance: ChatGateway | null = null;
 
 export class ChatGateway {
   private wss: WebSocketServer;
@@ -35,79 +34,81 @@ export class ChatGateway {
   }
 
   private init() {
-    this.wss.on('connection', async (ws: AuthenticatedSocket, req) => {
-      let queryString = '';
-      if (req.url) {
-        const parts = req.url.split('?');
-        if (parts.length > 1) {
-          queryString = parts[1];
-        }
-      }
-
-      const urlParams = new URLSearchParams(queryString);
-      const token = urlParams.get('token');
-
-      if (!token) {
-        ws.close(4001, 'Unauthorized: Token missing');
+    this.wss.on('connection', async (ws: AuthenticatedSocket, req: IncomingMessage) => {
+      if (!this.authenticateSocket(ws, req))
         return;
-      }
 
-      try {
-        const decoded = jwt.verify(token, env.JWT_SECRET) as { userId: number; username: string };
-        ws.userId = decoded.userId;
-        ws.username = decoded.username;
-        ws.isAlive = true;
+      await this.handleConnection(ws);
 
-        if (!this.clients.has(ws.userId)) {
-          this.clients.set(ws.userId, new Set());
-        }
-        const userSockets = this.clients.get(ws.userId)!;
-        userSockets.add(ws);
-
-        if (userSockets.size === 1) {
-          await chatService.updateUserOnlineStatus(ws.userId, true);
-          this.broadcastStatus(ws.userId, true);
-        }
-
-        for (const id of this.clients.keys()) {
-          if (id !== ws.userId) {
-            ws.send(JSON.stringify({ type: 'user_status', userId: id, isOnline: true }));
-          }
-        }
-
-        ws.on('pong', () => {
-          ws.isAlive = true;
-        });
-
-        ws.on('message', async (data) => {
-          try {
-            const payload = JSON.parse(data.toString()) as IncomingSocketPayload;
-            await this.handleMessage(ws, payload);
-          } catch {
-            ws.send(JSON.stringify({ type: 'error', message: 'Invalid payload' }));
-          }
-        });
-
-        ws.on('close', async () => {
-          if (ws.userId) {
-            const sockets = this.clients.get(ws.userId);
-            if (sockets) {
-              sockets.delete(ws);
-
-              if (sockets.size === 0) {
-                this.clients.delete(ws.userId);
-                this.recentSendTimestamps.delete(ws.userId);
-                await chatService.updateUserOnlineStatus(ws.userId, false);
-                this.broadcastStatus(ws.userId, false);
-              }
-            }
-          }
-        });
-      } catch {
-        ws.close(4002, 'Unauthorized: Invalid token');
-      }
+      ws.on('pong', () => { ws.isAlive = true; });
+      ws.on('message', async (data: RawData) => this.routeIncomingMessage(ws, data));
+      ws.on('close', async () => this.handleDisconnection(ws));
     });
 
+    this.startHeartbeat();
+  }
+
+  private authenticateSocket(ws: AuthenticatedSocket, req: IncomingMessage): boolean {
+    const queryString = req.url?.split('?')[1] || '';
+    const token = new URLSearchParams(queryString).get('token');
+
+    if (!token) {
+      ws.close(4001, 'Unauthorized: Token missing');
+      return false;
+    }
+
+    try {
+      const decoded = jwt.verify(token, env.JWT_SECRET) as { userId: number; username: string };
+      ws.userId = decoded.userId;
+      ws.username = decoded.username;
+      ws.isAlive = true;
+      return true;
+    } catch {
+      ws.close(4002, 'Unauthorized: Invalid token');
+      return false;
+    }
+  }
+
+  private async handleConnection(ws: AuthenticatedSocket) {
+    const userId = ws.userId!;
+
+    if (!this.clients.has(userId)) {
+      this.clients.set(userId, new Set());
+    }
+
+    const userSockets = this.clients.get(userId)!;
+    userSockets.add(ws);
+
+    // If this is their first active tab, mark them online
+    if (userSockets.size === 1) {
+      await chatService.updateUserOnlineStatus(userId, true);
+      this.broadcastStatus(userId, true);
+    }
+
+    this.syncExistingUsersPresence(ws);
+  }
+
+  private async handleDisconnection(ws: AuthenticatedSocket) {
+    const userId = ws.userId;
+    if (!userId)
+      return;
+
+    const sockets = this.clients.get(userId);
+    if (!sockets)
+      return;
+
+    sockets.delete(ws);
+
+    // If they closed their last active tab, mark them offline
+    if (sockets.size === 0) {
+      this.clients.delete(userId);
+      this.recentSendTimestamps.delete(userId);
+      await chatService.updateUserOnlineStatus(userId, false);
+      this.broadcastStatus(userId, false);
+    }
+  }
+
+  private startHeartbeat() {
     setInterval(() => {
       this.wss.clients.forEach((client) => {
         const ws = client as AuthenticatedSocket;
@@ -118,7 +119,59 @@ export class ChatGateway {
         ws.isAlive = false;
         ws.ping();
       });
-    }, 30000);
+    }, 30_000);
+  }
+
+  private async routeIncomingMessage(ws: AuthenticatedSocket, data: RawData) {
+    try {
+      const payload = JSON.parse(data.toString()) as IncomingSocketPayload;
+
+      if (payload.type === 'chat_message') {
+        await this.handleChatMessage(ws, payload);
+      }
+    } catch {
+      ws.send(JSON.stringify({ type: 'error', message: 'Invalid payload' }));
+    }
+  }
+
+  private async handleChatMessage(sender: AuthenticatedSocket, payload: IncomingSocketPayload) {
+    if (!sender.userId)
+      return;
+
+    const recipientId = payload.recipientId;
+    const trimmedContent = payload.content?.trim();
+
+    if (!recipientId || !trimmedContent)
+      return;
+
+    if (trimmedContent.length > 2000) {
+      sender.send(JSON.stringify({ type: 'error', message: 'Message is too long (max 2000 characters)' }));
+      return;
+    }
+
+    const retryAfterMs = this.isSendingTooFast(sender.userId);
+    if (retryAfterMs !== null) {
+      sender.send(JSON.stringify({
+        type: 'error',
+        code: 'rate_limited',
+        retryAfterMs,
+        message: 'You are sending messages too quickly. Wait a few seconds.',
+      }));
+      return;
+    }
+
+    const isMatched = await chatService.checkMutualMatch(sender.userId, recipientId);
+    if (!isMatched) {
+      sender.send(JSON.stringify({ type: 'error', message: 'You can only message mutual matches' }));
+      return;
+    }
+
+    const savedMsg = await chatService.saveMessage(sender.userId, recipientId, trimmedContent);
+    const messagePayload = JSON.stringify({ type: 'chat_message', message: savedMsg });
+
+    this.sendToUser(recipientId, messagePayload);
+    this.sendToUser(sender.userId, messagePayload);
+    await this.notifyRecipient(sender, recipientId);
   }
 
   private isSendingTooFast(userId: number): number | null {
@@ -127,7 +180,6 @@ export class ChatGateway {
 
     if (recent.length >= MESSAGE_LIMIT) {
       this.recentSendTimestamps.set(userId, recent);
-      // How long until the oldest send leaves the window and a slot frees up.
       return Math.max(0, MESSAGE_WINDOW_MS - (now - recent[0]));
     }
 
@@ -136,97 +188,20 @@ export class ChatGateway {
     return null;
   }
 
-  private async handleMessage(sender: AuthenticatedSocket, payload: IncomingSocketPayload) {
-    const { type, recipientId, content } = payload;
-
-    if (type === 'chat_message') {
-      if (sender.userId) {
-        let trimmedContent = '';
-        if (content) {
-          trimmedContent = content.trim();
-        }
-
-        if (!recipientId || !trimmedContent) {
-          return;
-        }
-
-        if (trimmedContent.length > 2000) {
-          sender.send(
-            JSON.stringify({
-              type: 'error',
-              message: 'Message is too long (max 2000 characters',
-            })
-          );
-          return;
-        }
-
-        const retryAfterMs = this.isSendingTooFast(sender.userId);
-        if (retryAfterMs !== null) {
-          sender.send(
-            JSON.stringify({
-              type: 'error',
-              code: 'rate_limited',
-              retryAfterMs,
-              message: 'You are sending messages too quickly. Wait a few seconds.',
-            })
-          );
-          return;
-        }
-
-        const isMatched = await chatService.checkMutualMatch(sender.userId, recipientId);
-        if (!isMatched) {
-          sender.send(JSON.stringify({ type: 'error', message: 'You can only message mutual matches' }));
-          return;
-        }
-
-        const savedMsg = await chatService.saveMessage(sender.userId, recipientId, trimmedContent);
-        const messagePayload = JSON.stringify({ type: 'chat_message', message: savedMsg });
-
-        // Broadcast message to all active tabs of the recipient
-        const recipientSockets = this.clients.get(recipientId);
-        if (recipientSockets) {
-          recipientSockets.forEach((recipientWs) => {
-            if (recipientWs.readyState === WebSocket.OPEN) {
-              recipientWs.send(messagePayload);
-            }
-          });
-        }
-
-        // Broadcast message to all active tabs of the sender
-        const senderSockets = this.clients.get(sender.userId);
-        if (senderSockets) {
-          senderSockets.forEach((senderWs) => {
-            if (senderWs.readyState === WebSocket.OPEN) {
-              senderWs.send(messagePayload);
-            }
-          });
-        }
-
-        try {
-          const notification = await createNotification(
-            recipientId,
-            sender.userId,
-            'message',
-            `You received a message from ${sender.username || 'a user'}`
-          );
-          this.sendNotification(recipientId, notification);
-        } catch (err) {
-          console.error('Failed to process message notification:', err);
-        }
-      }
-    }
-  }
-
-  public sendNotification(recipientId: number, notification: NotificationRow): void {
-    const recipientSockets = this.clients.get(recipientId);
-    if (recipientSockets) {
-      const payload = JSON.stringify({ type: 'notification:received', notification });
-      recipientSockets.forEach((ws) => {
+    private sendToUser(userId: number, payload: string) {
+    const sockets = this.clients.get(userId);
+    if (sockets) {
+      sockets.forEach((ws) => {
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(payload);
         }
       });
     }
+  }
+
+  public sendNotification(recipientId: number, notification: NotificationRow): void {
+    const payload = JSON.stringify({ type: 'notification:received', notification });
+    this.sendToUser(recipientId, payload);
   }
 
   private broadcastStatus(userId: number, isOnline: boolean) {
@@ -237,6 +212,28 @@ export class ChatGateway {
         ws.send(payload);
       }
     });
+  }
+
+  private syncExistingUsersPresence(newWs: AuthenticatedSocket) {
+    for (const id of this.clients.keys()) {
+      if (id !== newWs.userId) {
+        newWs.send(JSON.stringify({ type: 'user_status', userId: id, isOnline: true }));
+      }
+    }
+  }
+
+  private async notifyRecipient(sender: AuthenticatedSocket, recipientId: number) {
+    try {
+      const notification = await createNotification(
+        recipientId,
+        sender.userId!,
+        'message',
+        `You received a message from ${sender.username || 'a user'}`
+      );
+      this.sendNotification(recipientId, notification);
+    } catch (err) {
+      console.error('Failed to process message notification:', err);
+    }
   }
 }
 
