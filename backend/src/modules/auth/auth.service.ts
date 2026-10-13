@@ -114,7 +114,7 @@ export async function authenticateUser(data: LoginUserData): Promise<{ token: st
   }
 
   if (!user.is_verified) {
-    throw new AppError('Verify your email before loggin in', 403);
+    throw new AppError('Verify your email before logging in', 403);
   }
 
   const token = jwt.sign(
