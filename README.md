@@ -14,7 +14,8 @@ Everything is written from scratch - no ORM, no web framework beyond Express, no
 | Backend | Node 20, Express 5, TypeScript, raw SQL over `pg` |
 | Database | PostgreSQL 16 |
 | Realtime | Native WebSocket (`ws`), no Socket.IO |
-| Auth | JWT, bcrypt, email verification via Nodemailer |
+| Auth | JWT, bcrypt, email verification via Nodemailer, 42 OAuth |
+| Map | MapLibre GL over OpenFreeMap vector tiles, for the map bonus |
 | Tooling | Docker Compose, Vitest |
 
 ## Running it
@@ -28,8 +29,15 @@ make            # build, start, load the schema and seed 500 profiles
 `make` prints the URL to open when it finishes. With the default ports that is
 <http://localhost:3000>, and the API sits on `:5000`.
 
-A `.env` is created from `.env.example` on the first run. Change `JWT_SECRET` before any real
-deployment - the placeholder lets anyone forge a token for any account.
+`make` stops if there is no `.env`, rather than inventing one. Copy the template and fill it in:
+
+```bash
+cp .env.example .env
+```
+
+Change `JWT_SECRET` before any real deployment - the placeholder lets anyone forge a token for any
+account. The three `FORTYTWO_*` values are optional: leave them empty and the 42 sign-in button
+says so instead of breaking anything.
 
 ### On macOS
 
@@ -53,11 +61,18 @@ FRONTEND_PORT=3001
 | `make db-reset` | Reload the schema and reseed |
 | `make db-psql` | Open a psql shell |
 | `make status` | Containers, URLs and row counts |
-| `make test` | Full reset, then the backend test suite |
 | `make help` | Every command |
 
+The backend test suite runs inside its container:
+
+```bash
+docker compose exec backend npx vitest run
+```
+
 Seeded accounts all use the password `Password123!`, with emails of the form
-`seed_user_<n>@example.com`.
+`seed_user_<n>@example.com`. Registering with it is refused on purpose: common passwords are
+rejected. The seed also creates likes, profile views, matches and a few conversations, so fame
+ratings start out consistent with real activity.
 
 ## Features
 
@@ -72,6 +87,14 @@ Seeded accounts all use the password `Password123!`, with emails of the form
 - Realtime chat and notifications over a single WebSocket, with unread badges on every page and a
   server-side send limit so a thread cannot be flooded
 
+## Bonus features
+
+- Sign in with a 42 account (OAuth), alongside the usual password
+- Personal photo gallery with drag-and-drop upload and in-browser editing: crop by the corners,
+  rotate, and filters, applied before the file is sent
+- Interactive map of suggested profiles, with precise browser geolocation on request. Tiles are
+  vector, from OpenFreeMap, which needs no API key
+
 ## Constraints
 
 Set by the subject: no ORM, no full-stack framework, all SQL written by hand, at least 500 seeded
@@ -84,11 +107,9 @@ profiles, and the site must be usable on mobile with no console errors.
 **Backend** - [docs/backend/](docs/backend/)
 
 - [BACKEND.md](docs/backend/BACKEND.md) - architecture and design decisions
-- [ENDPOINTS.md](docs/backend/ENDPOINTS.md) - the HTTP API
-- [MATCHING.md](docs/backend/MATCHING.md) - how suggestions are ranked, with
-  [MatchScore.md](docs/backend/MatchScore.md), [FameRating.md](docs/backend/FameRating.md) and
-  [HaversineFormula.md](docs/backend/HaversineFormula.md) for the individual algorithms
-- [DEVOPS.md](docs/backend/DEVOPS.md) - containers and tooling
+- [MatchScore.md](docs/backend/MatchScore.md) - how suggestions are ranked, with
+  [FameRating.md](docs/backend/FameRating.md) and
+  [HaversineFormula.md](docs/backend/HaversineFormula.md) for the two values it combines
 
 **Frontend** - [docs/frontend/](docs/frontend/)
 

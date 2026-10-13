@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSocket } from '@/context/SocketContext';
 import { BrowseFilters } from '@/components/BrowseFilters';
 import { CandidateCard, CandidateCardSkeleton } from '@/components/CandidateCard';
+import { UserMap } from '@/components/UserMap';
 import type { BrowsingCandidate, BrowsingFilters, CandidateSortBy, SortOrder } from '@/types/ui.types';
 
 const SORTS: CandidateSortBy[] = ['age', 'distance', 'fame', 'commonTags'];
@@ -81,7 +82,15 @@ export default function BrowsePage() {
   // Derived from the URL, so this is the single source of truth for both the
   // request and the controls.
   const filters = filtersFromParams(searchParams);
-  const filtersKey = searchParams.toString();
+  const view = searchParams.get('view') === 'map' ? 'map' : 'list';
+
+  // Deliberately excludes `view`: switching between the list and the map shows
+  // the same results a different way, and must not refetch them.
+  const filtersKey = (() => {
+    const withoutView = new URLSearchParams(searchParams);
+    withoutView.delete('view');
+    return withoutView.toString();
+  })();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,9 +159,21 @@ export default function BrowsePage() {
 
   const applyFilters = useCallback(
     (next: BrowsingFilters) => {
-      setSearchParams(paramsFromFilters(next), { replace: true });
+      const params = paramsFromFilters(next);
+      if (view === 'map') params.set('view', 'map');
+      setSearchParams(params, { replace: true });
     },
-    [setSearchParams]
+    [setSearchParams, view]
+  );
+
+  const showView = useCallback(
+    (next: 'list' | 'map') => {
+      const params = new URLSearchParams(searchParams);
+      if (next === 'map') params.set('view', 'map');
+      else params.delete('view');
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams]
   );
 
   const myTags = user?.tags ?? [];
@@ -176,8 +197,25 @@ export default function BrowsePage() {
         resultCount={loading ? null : candidates === null ? null : total}
       />
 
+      <div role="group" aria-label="How to show the results" className="flex gap-1 self-start rounded-lg border border-line p-1">
+        {(['list', 'map'] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => showView(option)}
+            aria-pressed={view === option}
+            className={[
+              'min-h-11 rounded-md px-4 text-sm font-medium transition-colors duration-150',
+              view === option ? 'bg-matcha-soft text-matcha-deep' : 'text-stone hover:text-ink',
+            ].join(' ')}
+          >
+            {option === 'list' ? 'List' : 'Map'}
+          </button>
+        ))}
+      </div>
+
       {loading && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {Array.from({ length: 8 }, (_, index) => (
             <li key={index}>
               <CandidateCardSkeleton />
@@ -223,8 +261,19 @@ export default function BrowsePage() {
         </div>
       )}
 
-      {!loading && !error && candidates && candidates.length > 0 && (
-        <ul className="grid auto-rows-min grid-cols-2 gap-3 sm:grid-cols-4">
+      {!loading && !error && candidates && candidates.length > 0 && view === 'map' && (
+        <UserMap
+          candidates={candidates}
+          viewer={
+            user?.latitude != null && user?.longitude != null
+              ? { latitude: user.latitude, longitude: user.longitude }
+              : null
+          }
+        />
+      )}
+
+      {!loading && !error && candidates && candidates.length > 0 && view === 'list' && (
+        <ul className="grid auto-rows-min grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {candidates.map((candidate) => (
             <li key={candidate.id}>
               <CandidateCard

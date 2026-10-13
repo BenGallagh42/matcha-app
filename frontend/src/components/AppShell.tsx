@@ -40,10 +40,10 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/profile', label: 'Profile', icon: UserCircleIcon },
 ];
 
-function Wordmark() {
+function Wordmark({ to = '/browse' }: { to?: string }) {
   return (
     <Link
-      to="/browse"
+      to={to}
       className="flex min-h-11 items-center font-display text-2xl leading-none font-semibold text-matcha-deep"
     >
       Matcha
@@ -143,7 +143,7 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4">
+      <div className="mx-auto flex h-16 max-w-[100rem] items-center justify-between gap-6 px-4">
         <div className="flex items-center gap-8">
           <Wordmark />
           <DesktopNav />
@@ -191,12 +191,21 @@ const FOOTER_LINKS: ReadonlyArray<{ to: string; label: string }> = [
   { to: '/profile', label: 'Your profile' },
 ];
 
-function Footer() {
+const PUBLIC_FOOTER_LINKS: ReadonlyArray<{ to: string; label: string }> = [
+  { to: '/login', label: 'Sign in' },
+  { to: '/register', label: 'Create an account' },
+  { to: '/forgot-password', label: 'Forgot your password' },
+];
+
+function Footer({ links = FOOTER_LINKS, hasTabBar = true }: {
+  links?: ReadonlyArray<{ to: string; label: string }>;
+  hasTabBar?: boolean;
+}) {
   return (
     // The extra bottom padding on mobile clears the fixed tab bar, which would
-    // otherwise sit on top of this text.
-    <footer className="mt-auto border-t border-line bg-surface px-4 pt-10 pb-24 md:pb-10">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8">
+    // otherwise sit on top of this text. Signed out there is no tab bar.
+    <footer className={`mt-auto border-t border-line bg-surface px-4 pt-10 md:pb-10 ${hasTabBar ? 'pb-24' : 'pb-10'}`}>
+      <div className="mx-auto flex max-w-[100rem] flex-col gap-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="max-w-xs">
             <p className="font-display text-2xl leading-none font-semibold text-matcha-deep">
@@ -210,7 +219,7 @@ function Footer() {
 
           <nav aria-label="Footer">
             <ul className="flex flex-wrap items-center gap-x-6 gap-y-0">
-              {FOOTER_LINKS.map(({ to, label }) => (
+              {links.map(({ to, label }) => (
                 <li key={to}>
                   <Link
                     to={to}
@@ -232,13 +241,40 @@ function Footer() {
   );
 }
 
+/**
+ * The same skeleton for someone who is not signed in. The subject asks for a
+ * header, a main and a footer on the site, not only on the pages behind the
+ * login, and a 404 reached from a stale link is exactly where that shows.
+ */
+export function PublicShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-[100dvh] flex-col">
+      <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[100rem] items-center justify-between px-4 py-3">
+          <Wordmark to="/login" />
+          <Link
+            to="/login"
+            className="flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-medium text-ink transition-[transform,border-color] duration-150 hover:border-stone/50 active:scale-[0.97]"
+          >
+            Sign in
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 pt-8 pb-12">{children}</main>
+
+      <Footer links={PUBLIC_FOOTER_LINKS} hasTabBar={false} />
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-[100dvh] flex-col">
       <Header />
 
       {/* pb-20 on mobile keeps content clear of the fixed tab bar. */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-20 md:pb-12">{children}</main>
+      <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 pt-8 pb-20 md:pb-12">{children}</main>
 
       <Footer />
       <MobileTabBar />

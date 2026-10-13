@@ -78,3 +78,118 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Map furniture. MapLibre draws its own DOM, so its pins, popup and controls are
+ * styled here rather than in the component that creates them.
+ */
+
+/* A teardrop: the tip is the position, so a pin points at a place, not over it. */
+.map-pin {
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px 9999px 9999px 2px;
+  transform: rotate(-45deg);
+  overflow: hidden;
+  border: 3px solid var(--color-surface);
+  background: var(--color-matcha-soft);
+  box-shadow: 0 6px 16px -4px rgba(28, 35, 33, 0.45);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.map-pin:hover,
+.map-pin:focus-visible {
+  transform: rotate(-45deg) scale(1.12);
+  outline: none;
+}
+
+.map-pin-online {
+  border-color: var(--color-matcha);
+}
+
+.map-pin img,
+.map-pin span {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: rotate(45deg) scale(1.42);
+}
+
+.map-pin span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: var(--color-stone);
+  transform: rotate(45deg);
+}
+
+.map-me {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--color-rose);
+  border: 3px solid var(--color-surface);
+  box-shadow: 0 0 0 6px rgba(181, 68, 102, 0.18);
+}
+
+.maplibregl-popup-content {
+  border-radius: 14px;
+  border: 1px solid var(--color-line);
+  padding: 12px 14px;
+  min-width: 160px;
+  font-family: inherit;
+  color: var(--color-ink);
+  box-shadow: 0 18px 44px -14px rgba(28, 35, 33, 0.32);
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--color-surface);
+  border-bottom-color: var(--color-surface);
+}
+
+.map-sub {
+  color: var(--color-stone);
+  font-size: 0.8125rem;
+  margin: 2px 0 10px;
+}
+
+.map-open {
+  min-height: 36px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--color-matcha);
+  color: #fff;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.map-open:active {
+  transform: scale(0.97);
+}
+
+/* The default controls are browser furniture; these match the app's buttons. */
+.maplibregl-ctrl-group {
+  border-radius: 10px;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 6px 20px -8px rgba(28, 35, 33, 0.35);
+}
+
+.maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
+}
+
+.maplibregl-ctrl-attrib {
+  border-radius: 8px 0 0 0;
+  font-size: 11px;
+}

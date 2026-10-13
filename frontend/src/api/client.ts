@@ -32,13 +32,16 @@ export class ApiError extends Error {
   readonly request: string;
   /** Extra context: an unparseable body, a status text. Null when there was none. */
   readonly details: string | null;
+  /** A machine-readable reason when the server sends one, e.g. "use_42". */
+  readonly code: string | null;
 
   constructor(
     message: string,
     status: number,
     request: string,
     fieldErrors: Record<string, string> | null = null,
-    details: string | null = null
+    details: string | null = null,
+    code: string | null = null
   ) {
     super(message);
     this.name = 'ApiError';
@@ -46,6 +49,7 @@ export class ApiError extends Error {
     this.request = request;
     this.fieldErrors = fieldErrors;
     this.details = details;
+    this.code = code;
   }
 
   /** True when the request failed before reaching the server at all. */
@@ -181,11 +185,12 @@ function extractError(
   }
 
   if (payload && typeof payload === 'object') {
-    const body = payload as { error?: unknown; errors?: unknown };
+    const body = payload as { error?: unknown; errors?: unknown; code?: unknown };
 
-    // Shape 1: { error: "message" } - the backend's own wording, already specific.
+    // Shape 1: { error: "message", code? } - the backend's own wording, already specific.
     if (typeof body.error === 'string' && body.error.trim()) {
-      return new ApiError(body.error, status, request);
+      const code = typeof body.code === 'string' && body.code.trim() ? body.code : null;
+      return new ApiError(body.error, status, request, null, null, code);
     }
 
     // Shape 2: { errors: { field: "message" } } - register and login only.

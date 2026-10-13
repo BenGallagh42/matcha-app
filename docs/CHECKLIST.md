@@ -53,6 +53,8 @@ crash.
 - [ ] Wrong password → refused, existing session elsewhere is unaffected
 - [ ] Log out is one click, from **every** page (header on desktop, tab bar on mobile)
 - [ ] After logout, going back to `/browse` redirects to login
+- [ ] Put garbage in `localStorage['matcha.token']` and reload: the login page says the session ended
+- [ ] Log out normally: the login page shows no such message
 - [ ] "Forgot your password" → same confirmation message whether or not the address exists
 - [ ] Open the reset link, set a new password → works; the **old** password no longer does
 
@@ -128,7 +130,8 @@ Changing the password from `/profile/setup`:
 - [ ] **Never** shows their email address
 - [ ] Shows "Online now" or the date and time of their last connection
 - [ ] Opening the profile records a visit - check it appears in **their** Visitors tab
-- [ ] Opening the same profile twice does not record four visits
+- [ ] Opening the same profile again within 30 minutes records one visit, not two, and sends one
+      notification
 - [ ] A bad URL like `/users/999999999` shows "not valid", no crash, no 5xx
 
 ## 10. Likes, matches, unlike
@@ -213,7 +216,53 @@ All five, each within 10 seconds and without reloading:
 - [ ] A biography of 400 characters with no spaces wraps instead of stretching the profile
 - [ ] Navigating to a new page starts at the top, not where the previous page was scrolled to
 
-## 16. Error handling
+## 16. Bonus: the photo gallery
+
+- [ ] Dropping a file on the photo area opens the editor, and so does picking one
+- [ ] The corners crop, the frame moves, and the pixel size shown matches what is saved
+- [ ] Rotate left and right both work, and the crop follows the rotation
+- [ ] Each filter changes the preview, and the saved photo matches the preview
+- [ ] Cancel adds nothing; Add photo adds exactly one
+- [ ] The sixth photo is refused with a message saying five is the limit
+- [ ] Adding or deleting a photo does **not** clear the other fields you were editing
+- [ ] Nothing appears in the console while adding a photo
+
+## 17. Bonus: the map
+
+- [ ] `/browse` offers a List / Map switch, and the choice survives a refresh (it is in the URL)
+- [ ] Switching to the map does **not** reload the results, and the pins match the list
+- [ ] The tiles come from OpenStreetMap and the attribution is visible at the bottom right
+- [ ] Clicking a pin opens a card with the name, age and distance, and a link to the profile
+- [ ] Your own position is a distinct marker, and the distances are measured from it
+- [ ] "Locate me precisely" asks the browser for permission and reports the accuracy in metres
+- [ ] Refusing that permission shows what was refused and how to allow it, not a bare failure
+- [ ] A profile with no position is counted in a message rather than pinned somewhere invented
+- [ ] At 375px the map fits with no horizontal scrolling
+
+## 18. Bonus: signing in with 42
+
+Needs the three `FORTYTWO_*` variables in `.env`, and the backend published on the port the 42
+application is registered with. Leave them empty and the button answers that it is not configured,
+rather than breaking the site.
+
+- [ ] "Sign in with 42" leads to the 42 intranet
+- [ ] Authorising brings you back signed in, and on profile setup the first time
+- [ ] The address bar never shows the token, and the back button never brings it back
+- [ ] Declining on 42 returns to the login page with a sentence, not a page of JSON
+- [ ] Refreshing the login page after an error does not show the error again
+- [ ] A password login on a 42 account names that case and highlights the 42 button
+- [ ] A wrong password on a normal account says only "Invalid credentials", with no 42 noise
+- [ ] Signed in with 42, the profile's password section explains there is no Matcha password
+- [ ] Both reset screens say a 42 account gets no link, before and after submitting
+- [ ] Asking to reset a 42 account still gives the same confirmation as any other address
+
+Be ready to explain, since neither is testable with one 42 account:
+
+- accounts are matched on the 42 user id, never on the login name, so a 42 login that happens to
+  match someone's Matcha username cannot take that account over
+- the callback is refused unless it carries back the `state` the server issued
+
+## 19. Error handling
 
 - [ ] `docker compose stop backend`, then try any action → a specific message saying the server is
       unreachable, not a blank screen

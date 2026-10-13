@@ -1,20 +1,54 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import { clearSessionEnded, wasSessionEnded } from '@/api/token';
 import { useAuth } from '@/context/AuthContext';
 import { AuthLayout } from '@/components/AuthLayout';
 import { Field, PrimaryButton, SecondaryLink } from '@/components/form';
+
+/** The 42 sign-in reports a failure by sending the browser back here with ?error=. */
+function describeOAuthError(raw: string | null): string | null {
+  if (!raw) return null;
+  if (raw === 'access_denied') {
+    return 'You declined on 42, so nothing was shared and nobody is signed in.';
+  }
+  // It comes from the address bar: React escapes it, and the cap keeps it a message.
+  return `Signing in with 42 failed: ${raw.slice(0, 200)}`;
+}
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<ApiError | Error | null>(null);
+  const [error, setError] = useState<ApiError | Error | null>(() => {
+    const message = describeOAuthError(searchParams.get('error'));
+    if (message) return new Error(message);
+    if (wasSessionEnded()) {
+      return new Error(
+        'Your session ended: the server no longer accepts it, because it expired or is not valid. Sign in again to continue.'
+      );
+    }
+    return null;
+  });
+
+  // Read above, dropped here: an effect, because StrictMode runs initialisers twice.
+  useEffect(() => {
+    clearSessionEnded();
+  }, []);
   const [busy, setBusy] = useState(false);
+
+  // Shown once, then dropped from the address bar so a refresh does not repeat it.
+  useEffect(() => {
+    if (!searchParams.has('error')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('error');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -37,6 +71,14 @@ export default function LoginPage() {
   // whole-form problem and goes above the button.
   const fieldErrors = error instanceof ApiError ? error.fieldErrors : null;
   const formError = error && !fieldErrors ? error.message : null;
+  // The server names a 42 account with code "use_42", and its message says it all.
+  const uses42 = error instanceof ApiError && error.code === 'use_42';
+
+  // The password field is useless for that account, so the fix gets the focus.
+  const fortyTwoLink = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (uses42) fortyTwoLink.current?.focus();
+  }, [uses42]);
 
   return (
     <AuthLayout>
@@ -74,21 +116,6 @@ export default function LoginPage() {
         </PrimaryButton>
       </form>
 
-        <div className="mt-6">
-        <div className="relative flex py-2 items-center">
-          <div className="flex-grow border-t border-line"></div>
-          <span className="flex-shrink mx-4 text-xs text-stone uppercase">or</span>
-          <div className="flex-grow border-t border-line"></div>
-        </div>
-        <a
-          href="http://localhost:5000/api/auth/42"
-          // href="http://10.13.5.2:5000/api/auth/42"
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800"
-        >
-          Sign in with 42 Intra
-        </a>
-      </div>
-
       <p className="mt-4 text-sm">
         <Link
           to="/forgot-password"
@@ -97,6 +124,34 @@ export default function LoginPage() {
           Forgot your password?
         </Link>
       </p>
+
+      <div className="mt-6 flex items-center gap-4" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />
+        <span className="text-xs text-stone">or</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
+
+      {/* A plain link, not a router Link: the backend answers with a redirect to 42. */}
+      <a
+        ref={fortyTwoLink}
+        href="/api/auth/42"
+        className={[
+          'mt-4 flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border px-4 text-sm font-medium text-ink',
+          'transition-[transform,border-color,background-color] duration-150 active:scale-[0.97]',
+          uses42
+            ? 'border-matcha bg-matcha-soft ring-2 ring-matcha/25'
+            : 'border-line bg-surface hover:border-stone/50',
+        ].join(' ')}
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-6 w-6 items-center justify-center rounded-md bg-ink font-mono text-[11px] font-semibold text-paper"
+        >
+          42
+        </span>
+        Sign in with 42
+      </a>
+
 
       {/* A first-time visitor lands on this page too, so creating an account gets
           real weight instead of being a link buried in a sentence. */}

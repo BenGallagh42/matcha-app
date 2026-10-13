@@ -96,6 +96,8 @@ export async function authenticateUser(data: LoginUserData): Promise<{ token: st
     [data.username.trim().toLowerCase()]
   );
 
+  // AppError, not Error: handleLogin forwards to the global handler, which answers
+  // 500 for anything it cannot place, and a refused login is not a server failure.
   if (result.rows.length === 0) {
     throw new AppError('Invalid credentials', 401);
   }

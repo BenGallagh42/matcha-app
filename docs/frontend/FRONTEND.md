@@ -37,6 +37,7 @@ requires messages and notifications to arrive from **any** page.
 | React Router 6 | Route guards as wrapper routes rather than checks scattered in pages |
 | Native `WebSocket` | The backend runs raw `ws`. Socket.IO is a different wire protocol and cannot talk to it |
 | `@phosphor-icons/react` | One icon family, consistent weight |
+| `maplibre-gl` | The map bonus only. Reads the vector tiles OpenFreeMap serves without an API key |
 
 **No state library.** Three contexts cover everything app-wide; anything else is local to a page.
 Adding Redux here would be ceremony without a problem to solve.
@@ -144,6 +145,91 @@ so without this the badge would keep counting a message plainly on screen.
 | Like / unlike / block / report | `UserProfilePage` |
 | Realtime chat | `ChatPage` + `MessageThread` |
 | Notifications from any page | `NotificationBell` + `NotificationsContext` |
+
+## Bonus: signing in with 42
+
+Tony built the OAuth exchange on the backend. What the frontend owns:
+
+**The button is a plain `<a href="/api/auth/42">`, not a router `Link`.** The backend answers with a
+redirect to the 42 intranet, which only a real page load follows. The path is relative, so it goes
+through the Vite proxy like every other `/api` call and works whatever port the backend runs on.
+
+**`/auth/success` reads the token from the fragment first, the query string second.** A fragment
+(`#token=`) is never sent to any server, so it cannot land in a log. It then leaves with
+`location.replace`, so the address carrying the token is not kept in the history for the back button.
+
+**Every failure comes back to `/login?error=`**, which the page shows once and then removes from the
+address bar. Declining on 42 gets its own sentence, because "access_denied" tells a person nothing.
+
+**One account, one way to sign in.** An account created with 42 signs in through 42 only, and has no
+Matcha password. Signing in with 42 never hands us the 42 password - it is typed on 42's own site -
+so someone typing it into our forms is the case to design for:
+
+- the change-password section explains this instead of showing a form that can only fail, as soon
+  as `/me` answers `hasPassword: false`;
+- the login page shows the server's own sentence and points at the 42 button;
+- both reset screens say there is nothing to reset for a 42 account.
+
+**The server names that case with a code.** A refused login for a 42 account comes back as
+`{ error, code: "use_42" }`; `client.ts` keeps `code` on the `ApiError`, and the login page shows the
+message, highlights the 42 button and moves the focus to it - the password field is useless for
+that account. Saying this does not reveal who is registered any more than the app already does:
+registration answers "Email or username is already taken", as every sign-up form must. A wrong
+password on a normal account still gets nothing but "Invalid credentials".
+
+**The reset page still answers the same way for everyone**, before and after submitting: that choice
+predates 42 and stays. No email is ever sent for an account with no password, so both screens carry
+the same line for everybody, saying a 42 account will get no link. Shown to all, it tells nobody
+anything about the address they typed.
+
+**A refused session now says so.** When the server rejects a stored token - expired, or forged - the
+app lands on `/login`. It used to arrive there with no word of explanation. A flag in
+`sessionStorage` survives that redirect and the page explains, once; a deliberate Log out never sets
+it.
+
+## Bonus: the map
+
+Three of the subject's bonus features are built: signing in with 42, above, and these two. The photo gallery has drag-and-drop upload with crop,
+rotate and filters in `PhotoManager` + `PhotoEditor`. The interactive map is a List / Map switch on
+`/browse`.
+
+**Why a switch rather than its own page.** The map has to show the same people as the list, filtered
+and sorted the same way. A separate page would mean a second copy of the filters, and two copies
+drift. The choice lives in the URL as `?view=map` like every other piece of browse state, but it is
+deliberately stripped out of the key the fetch depends on: switching view shows the results you
+already have a different way, and must not go back to the server for them.
+
+**Why the tiles are vector, and why they need no key.** Every free raster basemap with a calm style
+now demands an API key - CARTO stamps "API KEY REQUIRED" across the image and still answers 200.
+[OpenFreeMap](https://openfreemap.org/) serves vector tiles with no registration, no key and no
+request limit, which is the difference between a map that works on any machine and one that breaks
+when a key is missing at the defence. Vector also means crisp labels at every zoom, and a style we
+could tint if we wanted to.
+
+**Why MapLibre is driven directly.** A map is an imperative object that owns its own DOM. Wrapping
+it in React components means React and MapLibre both trying to own the same nodes. So React owns the
+container element and nothing inside it, and markers are rebuilt whole when the results change
+rather than diffed - one page of results is cheap to redraw, and a stale pin is worse than a
+redrawn one.
+
+**Two traps worth knowing about**, because both fail silently:
+
+- The props coming in must be stable. `viewer` was an object literal built in `BrowsePage` on every
+  render, so the effect that creates the map tore it down and rebuilt it on every render, and no
+  marker ever survived. The component now depends on the two numbers, not the object.
+- MapLibre parses tiles in a Web Worker. Vite's dev pre-bundling rewrote that worker into a file the
+  browser could not fetch, so no tile was ever requested and the map stayed blank **with no error in
+  the console**. Fixed with `optimizeDeps.exclude: ['maplibre-gl']` in `vite.config.ts`.
+
+**Why a pin can be missing.** Coordinates are rounded to three decimals server-side, about 110 m,
+which is the "neighborhood" precision the subject asks for and keeps 500 people's exact addresses
+out of a response any signed-in user can read. A candidate without coordinates is counted in a
+message instead of being pinned at latitude zero.
+
+**Precise localisation** is a second, separate geolocation request: the profile is filled in with a
+coarse reading, while "Locate me precisely" asks with `enableHighAccuracy` and draws the accuracy
+radius it gets back. Each refusal reason gets its own message, because "location failed" tells the
+user nothing they can act on.
 
 ## Things worth being able to defend
 

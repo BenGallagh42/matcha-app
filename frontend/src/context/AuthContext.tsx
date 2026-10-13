@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import * as authApi from '@/api/auth.api';
 import * as profilesApi from '@/api/profiles.api';
 import { ApiError, setUnauthorizedHandler } from '@/api/client';
-import { clearToken, getToken, setToken } from '@/api/token';
+import { clearToken, getToken, markSessionEnded, setToken } from '@/api/token';
 import type { LoginPayload, OwnProfile, RegisterPayload } from '@/types/ui.types';
 
 /**
@@ -64,8 +64,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Let the API layer log us out when the server rejects our token mid-session.
+  // Unlike the Log out button, this was not the user's choice, so the login page
+  // is told to explain it.
   useEffect(() => {
-    setUnauthorizedHandler(logout);
+    setUnauthorizedHandler(() => {
+      markSessionEnded();
+      logout();
+    });
     return () => setUnauthorizedHandler(null);
   }, [logout]);
 
@@ -95,7 +100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Only throw the token away if the server actually rejected it. A network
         // error means the backend is down, and discarding a valid token over a
         // temporary outage would log the user out for no reason.
-        if (err instanceof ApiError && err.isUnauthorized) clearToken();
+        if (err instanceof ApiError && err.isUnauthorized) {
+          clearToken();
+          markSessionEnded();
+        }
         setUser(null);
         setStatus('anonymous');
       });

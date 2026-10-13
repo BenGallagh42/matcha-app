@@ -109,6 +109,11 @@ export interface Profile {
   /** Computed server-side from birthdate. Null when birthdate is unset. */
   age: number | null;
   fameRating: number;
+  /**
+   * Only on your own profile. False for an account created with 42, which signs in
+   * through 42 and has no Matcha password. Absent until the backend sends it.
+   */
+  hasPassword?: boolean;
   /** Only on your own profile. Other people's coordinates are never sent. */
   latitude?: number | null;
   longitude?: number | null;
@@ -211,6 +216,9 @@ export interface WireBrowsingCandidate {
   common_tags_count: number;
   /** Computed in JS server-side, so always a real number. */
   distance: number;
+  /** NUMERIC columns, so strings, and absent until the backend ships them. */
+  latitude?: string | number | null;
+  longitude?: string | number | null;
   matchScore?: number;
 }
 
@@ -233,6 +241,9 @@ export interface BrowsingCandidate {
   commonTagsCount: number;
   /** Kilometres from the current user. */
   distance: number;
+  /** Null when the backend sent no position, which the map skips rather than guesses. */
+  latitude: number | null;
+  longitude: number | null;
   /** Server-computed relevance: 45% distance, 35% shared tags, 20% fame. */
   matchScore?: number;
 }

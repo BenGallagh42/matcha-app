@@ -9,9 +9,9 @@ Every folder and every file, with what it is for.
 | File | Role |
 | --- | --- |
 | `index.html` | The single HTML page. Loads the fonts and `main.tsx`; everything else is rendered by React |
-| `vite.config.ts` | Dev server and build. Holds the proxy that forwards `/api`, `/uploads` and `/ws` to the backend so the browser only ever sees one origin |
+| `vite.config.ts` | Dev server and build. Holds the proxy that forwards `/api`, `/uploads` and `/ws` to the backend so the browser only ever sees one origin, and the one `optimizeDeps.exclude` the map needs |
 | `tsconfig.json` | Strict TypeScript, plus the `@/*` alias that lets imports read `@/components/...` instead of `../../..` |
-| `package.json` | Dependencies and the `dev` / `build` / `typecheck` scripts |
+| `package.json` | Dependencies and the `dev` / `build` / `typecheck` scripts. `maplibre-gl` is the only one added for a bonus |
 | `Dockerfile` | Builds the dev container. Installs from the workspace root so `@matcha/shared` resolves |
 | `public/` | Served as-is. Holds `favicon.svg` |
 | `dist/` | Build output. Generated, never edited |
@@ -33,7 +33,7 @@ One module per backend area, all going through a single request function.
 | File | Role |
 | --- | --- |
 | `client.ts` | **The only place `fetch` is called.** Prefixes the URL, builds the query string, attaches the JWT, and turns the backend's two error shapes into one `ApiError` carrying status, the request that failed, and field errors. A 401 on a signed request means the token is dead, so it logs out centrally; a refusal for any other reason is a 403 and leaves the session alone |
-| `token.ts` | Reads and writes the JWT in `localStorage`. Its own module so `client.ts` and `AuthContext` can both use it without importing each other |
+| `token.ts` | Reads and writes the JWT in `localStorage`, plus the flag that lets the login page say a session was refused rather than appear unexplained. Its own module so `client.ts` and `AuthContext` can both use it without importing each other |
 | `auth.api.ts` | Register, verify email, login, request and confirm a password reset |
 | `profiles.api.ts` | Own profile, someone else's profile, update, photos, avatar, views, likes, change password |
 | `browsing.api.ts` | Suggestions and search. Unwraps the `{data, total, limit, offset}` envelope and converts wire rows into app objects |
@@ -56,11 +56,12 @@ Three providers, mounted above the router in `App.tsx`.
 
 | File | Route | Role |
 | --- | --- | --- |
-| `LoginPage.tsx` | `/login` | Sign in. Doubles as the landing page, so it also sells the product to a first-time visitor |
+| `LoginPage.tsx` | `/login` | Sign in, with a password or a 42 account. Doubles as the landing page, so it also sells the product to a first-time visitor |
 | `RegisterPage.tsx` | `/register` | Create an account, with the live password checklist |
 | `VerifyEmailPage.tsx` | `/verify-email` | Where the emailed link lands. Redeems the token once |
 | `ForgotPasswordPage.tsx` | `/forgot-password` | Ask for a reset link. Same answer whether or not the address exists |
 | `ResetPasswordPage.tsx` | `/reset-password` | Where the reset link lands. Sets the new password |
+| `AuthSuccessPage.tsx` | `/auth/success` | Where the 42 sign-in lands. Stores the token, then reloads into the app so the session starts like any refresh |
 | `ProfileSetupPage.tsx` | `/profile/setup` | Complete or edit the profile: identity, gender, orientation, biography, tags, location, photos, password. Retitles itself once complete |
 | `MyProfilePage.tsx` | `/profile` | Your own profile, your fame rating with its explainer, and the tabs for who visited and who liked you |
 | `BrowsePage.tsx` | `/browse` | Suggestions, with filters and sorting in the URL, and load-more paging |
@@ -88,8 +89,9 @@ Three providers, mounted above the router in `App.tsx`.
 | `Dropdown.tsx` | A styled listbox replacing the native `<select>`, whose option list the operating system draws and nothing can restyle. Keeps everything the native one gave for free: arrows, Home, End, Escape, outside click, focus returned to the trigger |
 | `TagInput.tsx` | Interests. Space, comma and Enter each commit a tag; suggestions come from the tags people actually use |
 | `LocationPicker.tsx` | GPS behind the browser prompt, a place search, and a built-in city list so coordinates are reachable with no network |
-| `PhotoManager.tsx` | Up to five photos: upload, choose the avatar, delete, with a warning before the last one goes |
-| `PasswordChange.tsx` | Change your password, asking for the current one. Its own form so it cannot ride along with a profile save |
+| `PhotoManager.tsx` | Up to five photos: drag-and-drop or pick, choose the avatar, delete, with a warning before the last one goes |
+| `PhotoEditor.tsx` | The gallery bonus: crop by the corners, rotate, filters, all in the browser before the file is sent |
+| `PasswordChange.tsx` | Change your password, asking for the current one. Its own form so it cannot ride along with a profile save. An account created with 42 gets an explanation instead, since it has no Matcha password |
 
 **Display**
 
@@ -102,6 +104,7 @@ Three providers, mounted above the router in `App.tsx`.
 | `MessageThread.tsx` | The thread and the composer, with optimistic sending reconciled against the server's echo |
 | `NotificationBell.tsx` | The bell, its badge, and the panel that drops out of it |
 | `ConfirmDialog.tsx` | Confirmation before anything irreversible. Native `<dialog>`, so the browser handles the focus trap |
+| `UserMap.tsx` | The map bonus. MapLibre GL is driven directly rather than through a React wrapper, because the map owns its own DOM and letting React re-render it would fight the library |
 
 ## `src/lib/` - pure helpers, no React
 

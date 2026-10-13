@@ -55,6 +55,16 @@ export default function ForgotPasswordPage() {
         </p>
         <p className="mt-3 text-sm text-stone">Nothing after a few minutes? Check your spam folder.</p>
 
+        {/* Shown to everyone, so it reveals nothing about this address: an account
+            created with 42 has no password, so no link is ever sent for it. */}
+        <p className="mt-3 text-sm text-stone">
+          Created your account with 42? No link will arrive, because that account has no password.{' '}
+          <Link to="/login" className="text-ink underline underline-offset-4 hover:text-matcha-deep">
+            Sign in with 42
+          </Link>{' '}
+          instead.
+        </p>
+
         <Link
           to="/login"
           className="mt-8 flex min-h-11 items-center justify-center rounded-lg bg-matcha px-4 text-sm font-medium text-white transition-[transform,background-color] duration-150 hover:bg-matcha-deep active:scale-[0.97]"
@@ -70,6 +80,13 @@ export default function ForgotPasswordPage() {
       <h1 className="font-display text-3xl font-medium text-ink">Reset your password</h1>
       <p className="mt-2 text-sm text-stone">
         Enter the email you signed up with and we will send you a link.
+      </p>
+      <p className="mt-2 text-sm text-stone">
+        Created your account with 42? There is no password to reset -{' '}
+        <Link to="/login" className="text-ink underline underline-offset-4 hover:text-matcha-deep">
+          use Sign in with 42
+        </Link>
+        .
       </p>
 
       <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-5">
