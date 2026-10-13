@@ -97,7 +97,7 @@ export async function authenticateUser(data: LoginUserData): Promise<{ token: st
   );
 
   if (result.rows.length === 0) {
-    throw new Error('Invalid credentials');
+    throw new AppError('Invalid credentials', 401);
   }
 
   const user = result.rows[0];
@@ -108,11 +108,11 @@ export async function authenticateUser(data: LoginUserData): Promise<{ token: st
 
   const isValidPassword = await comparePassword(data.password, user.password_hash);
   if (!isValidPassword) {
-    throw new Error('Invalid credentials');
+    throw new AppError('Invalid credentials', 401);
   }
 
   if (!user.is_verified) {
-    throw new Error('Please verify your email address before logging in');
+    throw new AppError('Verify your email before loggin in', 403);
   }
 
   const token = jwt.sign(
