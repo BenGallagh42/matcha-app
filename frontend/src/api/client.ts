@@ -5,7 +5,7 @@
  *   - prefix the base URL and build query strings
  *   - attach the JWT
  *   - turn the backend's two different error shapes into one ApiError
- *   - never leave a rejected promise unexplained (the subject forbids unhandled
+ *   - never leave a rejected promise unexplained (the spec forbids unhandled
  *     errors in the console, and a raw fetch failure is exactly that)
  */
 

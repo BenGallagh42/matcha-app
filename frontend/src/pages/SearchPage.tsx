@@ -1,7 +1,7 @@
 /**
- * Advanced search (subject IV.4).
+ * Advanced search.
  *
- * The criteria the subject names - an age range, a fame rating range, a location,
+ * The criteria the spec names - an age range, a fame rating range, a location,
  * one or multiple interest tags - plus the same sorting the suggestion list has.
  *
  * "A location" is served here as a distance radius from where you are, since that

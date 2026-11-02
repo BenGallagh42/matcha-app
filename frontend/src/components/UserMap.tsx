@@ -187,8 +187,8 @@ export function UserMap({ candidates, viewer }: UserMapProps) {
     else if (count === 1) instance.setCenter(bounds.getCenter());
   }, [placed, viewerLat, viewerLng, navigate, ready]);
 
-  // The bonus asks for precise localisation in the browser, which is a different
-  // request from the coarse one used to fill in the profile.
+  // Precise localisation in the browser is a different request from the coarse
+  // one used to fill in the profile.
   const locateExactly = useCallback(() => {
     if (!navigator.geolocation) {
       setLocationError('This browser does not offer geolocation at all.');

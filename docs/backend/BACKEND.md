@@ -159,7 +159,7 @@ erDiagram
 ## Seeding
 
 - [seed.ts](../../backend/src/db/seed.ts)
-- `@faker-js/faker` generates dataset instantly for development and evaluation.
+- `@faker-js/faker` generates dataset instantly for development and testing.
 - 500 fully randomized user accounts and profiles centered around Bangkok coordinates (`13.70` to `13.80` latitude, `100.48` to `100.60` longitude).
 - *Tags*: 10 default common interest tags randomly assigned (2 to 4 tags per profile).
 - *Media*: 1 to 5 profile pictures per user via `picsum.photos` with designated profile pictures.
@@ -205,7 +205,7 @@ flowchart TD
 - Trying payloads like `blabla OR 1='1` in forms is treated as a literal search string, stopping SQL injection.
 - No raw query string concatenation is used anywhere in the codebase.
 - Uses SQL transactions (`BEGIN`, `COMMIT`, `ROLLBACK`) in `auth.service.ts` so user creation and profile setup happen atomically without leaving orphaned data.
-- Unit tests for this are unnecessary as parameterization is built into `node-postgres`. Evaluators can have fun testing it.
+- Unit tests for this are unnecessary as parameterization is built into `node-postgres`. Feel free to try breaking it.
 
 ```bash
 # inside input fields

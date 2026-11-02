@@ -215,7 +215,7 @@ export default function ProfileSetupPage() {
       </section>
 
       <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-6">
-        {/* Subject IV.2: "Users must be able to modify this information at any
+        {/* Spec: "Users must be able to modify this information at any
             time, as well as update their last name, first name, and email
             address." */}
         <div className="grid gap-6 sm:grid-cols-2">

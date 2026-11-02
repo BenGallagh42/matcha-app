@@ -2,7 +2,7 @@
  * The live connection to the backend: chat delivery, notifications, and who is
  * online. One socket for the whole app, opened on login and closed on logout.
  *
- * The subject requires chat and notifications to arrive within 10 seconds from
+ * The spec requires chat and notifications to arrive within 10 seconds from
  * any page, which is why this lives above the router rather than inside a page:
  * a socket owned by the chat page would die the moment you navigate away.
  */

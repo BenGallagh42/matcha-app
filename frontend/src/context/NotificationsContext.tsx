@@ -1,11 +1,11 @@
 /**
  * Unread state for the whole app.
  *
- * The subject requires both of these to be visible **from any page**, which is
+ * The spec requires both of these to be visible **from any page**, which is
  * why they live above the router rather than on a page:
  *
- *   IV.6 - "users must be able to see, from any page, when they receive a new message"
- *   IV.7 - "users must be able to see, from any page, when they have unread notifications"
+ *   - "users must be able to see, from any page, when they receive a new message"
+ *   - "users must be able to see, from any page, when they have unread notifications"
  *
  * Two separate counts, because they come from different places. Notifications are
  * their own table; unread messages are the sum of `unreadCount` across
@@ -73,7 +73,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     void refreshMessageCount();
   }, [isAuthenticated, load, refreshMessageCount]);
 
-  // Live arrivals. The 10-second ceiling the subject sets is met by the socket
+  // Live arrivals. The 10-second ceiling the spec sets is met by the socket
   // pushing these, not by polling.
   useSocketFrame('notification:received', (frame) => {
     const incoming = notificationsApi.toNotification(frame.notification);

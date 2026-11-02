@@ -1,7 +1,7 @@
 /**
  * Your own profile.
  *
- * Covers the three things the subject asks for beyond editing (IV.2): a public
+ * Covers the three things the profile needs beyond editing: a public
  * fame rating, who has viewed your profile, and who has liked you.
  *
  * Editing lives on /profile/setup, which retitles itself once the profile is
@@ -207,7 +207,7 @@ export default function MyProfilePage() {
  * What the fame rating is, on demand.
  *
  * A button rather than a hover tooltip: there is no hover on a phone, and the
- * subject's own fame rating is the one number on this page nobody can guess the
+ * fame rating is the one number on this page nobody can guess the
  * meaning of.
  */
 function FameExplainer() {

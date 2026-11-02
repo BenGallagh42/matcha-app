@@ -1,6 +1,6 @@
 # Design system
 
-What the palette is, why it was chosen, and the accessibility work behind it. Evaluators often ask
+What the palette is, why it was chosen, and the accessibility work behind it. People often ask
 "why does it look like this?" - this is the answer.
 
 ---
@@ -68,7 +68,7 @@ steps out of 255 and invisible side by side. All 15 pairs now clear 4.5:1.
 
 **Known limit:** at 150% browser text on a 375px screen the header row overflows by 12px. Desktop is
 fine at any size and 375px is clean at normal text. Left alone deliberately - the header is shared
-by every page, and the subject does not ask for it.
+by every page, and the spec does not ask for it.
 
 ## Motion
 

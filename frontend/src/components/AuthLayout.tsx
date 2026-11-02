@@ -7,7 +7,7 @@
  *
  * The motif is the tea ceremony the product is named after - the bowl seen from
  * above and the radial tines of a bamboo whisk. It is geometry drawn from the
- * subject, not decoration borrowed from a template, and it is deliberately still:
+ * theme, not decoration borrowed from a template, and it is deliberately still:
  * this screen is seen often enough that motion here would read as delay.
  */
 

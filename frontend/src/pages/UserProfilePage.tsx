@@ -360,7 +360,7 @@ export default function UserProfilePage() {
             </p>
           )}
 
-          {/* The subject requires profiles to show every available field except the
+          {/* The spec requires profiles to show every available field except the
               email and password, and gender and orientation were both missing. */}
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-4 text-sm">
             <div>

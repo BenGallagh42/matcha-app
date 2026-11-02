@@ -1,7 +1,7 @@
 /**
  * Changing your password from the profile.
  *
- * The subject requires the details given at registration to stay editable, and
+ * The spec requires the details given at registration to stay editable, and
  * the password is one of them. It sits outside the main profile form because it
  * saves to its own endpoint and must not ride along with an unrelated edit.
  *

@@ -31,7 +31,7 @@ export type SexualPreference = 'male' | 'female' | 'bisexual';
 
 /**
  * The five notification types createNotification() is ever called with - one per
- * event the subject requires. 'message' is raised by the WebSocket gateway when a
+ * event the spec requires. 'message' is raised by the WebSocket gateway when a
  * direct message is delivered, the other four by the interactions service.
  */
 export type NotificationType = 'like' | 'match' | 'unlike' | 'view' | 'message';

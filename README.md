@@ -1,8 +1,8 @@
 # Matcha
 
-A dating web app built for the 42 school curriculum: users complete a profile, get suggested
-matches ranked on location, shared interests and fame rating, and can chat once they have both
-liked each other.
+A dating web app: users complete a profile, get suggested matches ranked on location, shared
+interests and fame rating, and can chat once they have both liked each other. Built by a team of
+two (see Contributions).
 
 Everything is written from scratch - no ORM, no web framework beyond Express, no component library.
 
@@ -15,7 +15,7 @@ Everything is written from scratch - no ORM, no web framework beyond Express, no
 | Database | PostgreSQL 16 |
 | Realtime | Native WebSocket (`ws`), no Socket.IO |
 | Auth | JWT, bcrypt, email verification via Nodemailer, 42 OAuth |
-| Map | MapLibre GL over OpenFreeMap vector tiles, for the map bonus |
+| Map | MapLibre GL over OpenFreeMap vector tiles |
 | Tooling | Docker Compose, Vitest |
 
 ## Running it
@@ -87,7 +87,7 @@ ratings start out consistent with real activity.
 - Realtime chat and notifications over a single WebSocket, with unread badges on every page and a
   server-side send limit so a thread cannot be flooded
 
-## Bonus features
+## Extras
 
 - Sign in with a 42 account (OAuth), alongside the usual password
 - Personal photo gallery with drag-and-drop upload and in-browser editing: crop by the corners,
@@ -97,7 +97,7 @@ ratings start out consistent with real activity.
 
 ## Constraints
 
-Set by the subject: no ORM, no full-stack framework, all SQL written by hand, at least 500 seeded
+Built to a strict spec: no ORM, no full-stack framework, all SQL written by hand, at least 500 seeded
 profiles, and the site must be usable on mobile with no console errors.
 
 ## Documentation

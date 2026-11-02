@@ -16,7 +16,7 @@
     /* React 17+ JSX transform: no need to `import React` just to write JSX. */
     "jsx": "react-jsx",
 
-    /* Strictness. The subject forbids unhandled errors in the browser console,
+    /* Strictness. The spec forbids unhandled errors in the browser console,
        and most of those start life as a type error we chose to ignore. */
     "strict": true,
     "noUnusedLocals": true,

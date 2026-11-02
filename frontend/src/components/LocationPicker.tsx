@@ -1,7 +1,7 @@
 /**
  * Setting where you are.
  *
- * The subject requires GPS at neighbourhood level with explicit consent, and a
+ * The spec requires GPS at neighbourhood level with explicit consent, and a
  * manual fallback when the user refuses. Distance is one of the three ranking
  * criteria, so a profile without coordinates cannot be matched at all - which
  * means there has to be a path to coordinates that always works, even with no
@@ -138,7 +138,7 @@ export function LocationPicker({ value, onChange, error }: LocationPickerProps) 
         </p>
       )}
 
-      {/* The subject's own footnote on this points at GDPR consent, and a lookup
+      {/* The spec's own footnote on this points at GDPR consent, and a lookup
           that leaves our servers is worth saying out loud rather than burying. */}
       {!value && (
         <p className="text-xs text-stone/80">

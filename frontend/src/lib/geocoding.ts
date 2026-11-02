@@ -10,7 +10,7 @@
  *   3. a built-in list, which works with no network at all
  *
  * Distance matching needs real coordinates, so there must always be a path that
- * produces them. That is what the built-in list is for: an evaluator on a machine
+ * produces them. That is what the built-in list is for: someone on a machine
  * with no internet can still complete a profile.
  */
 
@@ -61,7 +61,7 @@ async function fetchWithTimeout(url: string): Promise<Response> {
  * How much precision leaves the browser for a third party.
  *
  * Three decimals is about 110 metres - enough to name a neighbourhood, which is
- * all this lookup is for, and all the subject asks for. The user consented to
+ * all this lookup is for, and all the spec asks for. The user consented to
  * *this app* knowing where they are; that is not consent for their exact position
  * to reach OpenStreetMap, so it is rounded before it goes anywhere external.
  * The unrounded value still goes to our own backend, which needs it for distance.
@@ -80,7 +80,7 @@ const coarsen = (value: number): number =>
 export async function reverseGeocode(latitude: number, longitude: number): Promise<string | null> {
   try {
     // zoom=14 asks for roughly neighbourhood granularity, which is the level the
-    // subject wants - not a street address. The coordinates are coarsened first,
+    // app needs - not a street address. The coordinates are coarsened first,
     // so the request cannot identify a building even if it is logged.
     const response = await fetchWithTimeout(
       `${NOMINATIM}/reverse?format=jsonv2&zoom=14&lat=${coarsen(latitude)}&lon=${coarsen(longitude)}`
@@ -93,7 +93,7 @@ export async function reverseGeocode(latitude: number, longitude: number): Promi
     };
 
     const address = data.address ?? {};
-    // Neighbourhood level first, as the subject asks, then widen.
+    // Neighbourhood level first, as the spec asks, then widen.
     const locality =
       address.suburb ??
       address.neighbourhood ??
@@ -159,7 +159,7 @@ export interface GeolocationFailure {
 /**
  * Asks the browser for the device position.
  *
- * The permission prompt is the consent the subject requires - we never ask for a
+ * The permission prompt is the consent the spec requires - we never ask for a
  * position without the browser showing it.
  */
 export function requestBrowserLocation(): Promise<

@@ -26,7 +26,7 @@ import { useNotifications } from '@/context/NotificationsContext';
 import { formatConversationTime } from '@/lib/time';
 import type { NotificationType } from '@/types/ui.types';
 
-/** One icon per event the subject lists. */
+/** One icon per event the spec lists. */
 const ICONS: Record<NotificationType, Icon> = {
   like: HeartIcon,
   match: SparkleIcon,

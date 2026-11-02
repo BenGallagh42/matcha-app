@@ -93,7 +93,7 @@ function toPage(wire: WirePage<WireBrowsingCandidate>): Page<BrowsingCandidate> 
  * biography, coordinates and an avatar. Route that to the profile setup page
  * rather than showing it as an error.
  *
- * IV.3 requires this list to be filterable on age, location, fame and common
+ * The spec requires this list to be filterable on age, location, fame and common
  * tags, so all four travel.
  */
 export function getCandidates(

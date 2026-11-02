@@ -1,6 +1,6 @@
 # Manual test checklist
 
-Everything to click through in a browser before and during the defence, grouped by feature. Each
+Everything to click through in a browser before a release, grouped by feature. Each
 line says what to do and what should happen.
 
 ---
@@ -20,7 +20,7 @@ make fclean && make          # from a clean state; prints the URL when it finish
 
 Seeded accounts: `seed_user_<n>@example.com`, password `Password123!`, all verified.
 
-**Keep the browser console open for the whole defence.** One error, warning or 5xx counts as a
+**Keep the browser console open for the whole test run.** One error, warning or 5xx counts as a
 crash.
 
 ---
@@ -216,7 +216,7 @@ All five, each within 10 seconds and without reloading:
 - [ ] A biography of 400 characters with no spaces wraps instead of stretching the profile
 - [ ] Navigating to a new page starts at the top, not where the previous page was scrolled to
 
-## 16. Bonus: the photo gallery
+## 16. the photo gallery
 
 - [ ] Dropping a file on the photo area opens the editor, and so does picking one
 - [ ] The corners crop, the frame moves, and the pixel size shown matches what is saved
@@ -227,7 +227,7 @@ All five, each within 10 seconds and without reloading:
 - [ ] Adding or deleting a photo does **not** clear the other fields you were editing
 - [ ] Nothing appears in the console while adding a photo
 
-## 17. Bonus: the map
+## 17. the map
 
 - [ ] `/browse` offers a List / Map switch, and the choice survives a refresh (it is in the URL)
 - [ ] Switching to the map does **not** reload the results, and the pins match the list
@@ -239,7 +239,7 @@ All five, each within 10 seconds and without reloading:
 - [ ] A profile with no position is counted in a message rather than pinned somewhere invented
 - [ ] At 375px the map fits with no horizontal scrolling
 
-## 18. Bonus: signing in with 42
+## 18. signing in with 42
 
 Needs the three `FORTYTWO_*` variables in `.env`, and the backend published on the port the 42
 application is registered with. Leave them empty and the button answers that it is not configured,

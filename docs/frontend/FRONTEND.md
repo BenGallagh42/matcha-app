@@ -1,6 +1,6 @@
 # Frontend
 
-Revision notes for the defence. Every section answers a question an evaluator can reasonably ask,
+How the frontend works. Every section answers a question a reviewer can reasonably ask,
 and explains *why* the choice was made - that is what gets marked, not the syntax.
 
 ---
@@ -24,7 +24,7 @@ main.tsx            mounts React in StrictMode
 crash from anything below. `BrowserRouter` comes next because the route guards need to read and
 change the URL. `AuthProvider` precedes `SocketProvider` because the socket cannot open until we
 know who the user is. `SocketProvider` sits **above** `Routes`, so the connection survives
-navigation - a socket owned by the chat page would die the moment you left it, and the subject
+navigation - a socket owned by the chat page would die the moment you left it, and the spec
 requires messages and notifications to arrive from **any** page.
 
 ## Tech stack
@@ -37,7 +37,7 @@ requires messages and notifications to arrive from **any** page.
 | React Router 6 | Route guards as wrapper routes rather than checks scattered in pages |
 | Native `WebSocket` | The backend runs raw `ws`. Socket.IO is a different wire protocol and cannot talk to it |
 | `@phosphor-icons/react` | One icon family, consistent weight |
-| `maplibre-gl` | The map bonus only. Reads the vector tiles OpenFreeMap serves without an API key |
+| `maplibre-gl` | The map only. Reads the vector tiles OpenFreeMap serves without an API key |
 
 **No state library.** Three contexts cover everything app-wide; anything else is local to a page.
 Adding Redux here would be ceremony without a problem to solve.
@@ -131,7 +131,7 @@ the server will never echo, and the composer is disabled until the delay has pas
 for its server-side read side-effect: the server only marks a thread read while serving its history,
 so without this the badge would keep counting a message plainly on screen.
 
-## Subject requirements and where they live
+## Requirements and where they live
 
 | Requirement | Where |
 | --- | --- |
@@ -146,7 +146,7 @@ so without this the badge would keep counting a message plainly on screen.
 | Realtime chat | `ChatPage` + `MessageThread` |
 | Notifications from any page | `NotificationBell` + `NotificationsContext` |
 
-## Bonus: signing in with 42
+## Signing in with 42
 
 Tony built the OAuth exchange on the backend. What the frontend owns:
 
@@ -187,9 +187,9 @@ app lands on `/login`. It used to arrive there with no word of explanation. A fl
 `sessionStorage` survives that redirect and the page explains, once; a deliberate Log out never sets
 it.
 
-## Bonus: the map
+## The map
 
-Three of the subject's bonus features are built: signing in with 42, above, and these two. The photo gallery has drag-and-drop upload with crop,
+Three optional features are built: signing in with 42, above, and these two. The photo gallery has drag-and-drop upload with crop,
 rotate and filters in `PhotoManager` + `PhotoEditor`. The interactive map is a List / Map switch on
 `/browse`.
 
@@ -203,7 +203,7 @@ already have a different way, and must not go back to the server for them.
 now demands an API key - CARTO stamps "API KEY REQUIRED" across the image and still answers 200.
 [OpenFreeMap](https://openfreemap.org/) serves vector tiles with no registration, no key and no
 request limit, which is the difference between a map that works on any machine and one that breaks
-when a key is missing at the defence. Vector also means crisp labels at every zoom, and a style we
+when a key is missing. Vector also means crisp labels at every zoom, and a style we
 could tint if we wanted to.
 
 **Why MapLibre is driven directly.** A map is an imperative object that owns its own DOM. Wrapping
@@ -222,7 +222,7 @@ redrawn one.
   the console**. Fixed with `optimizeDeps.exclude: ['maplibre-gl']` in `vite.config.ts`.
 
 **Why a pin can be missing.** Coordinates are rounded to three decimals server-side, about 110 m,
-which is the "neighborhood" precision the subject asks for and keeps 500 people's exact addresses
+which is the "neighborhood" precision the spec asks for and keeps 500 people's exact addresses
 out of a response any signed-in user can read. A candidate without coordinates is counted in a
 message instead of being pinned at latitude zero.
 

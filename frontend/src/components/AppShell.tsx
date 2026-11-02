@@ -1,5 +1,5 @@
 /**
- * The header / main / footer skeleton the subject requires, plus navigation.
+ * The header / main / footer skeleton the spec requires, plus navigation.
  *
  * Two navigation surfaces, one source of truth:
  *   - desktop (>= md): links sit in the sticky top bar
@@ -71,7 +71,7 @@ function DesktopNav() {
         >
           <IconComponent size={20} weight="regular" aria-hidden="true" />
           {label}
-          {/* The subject requires unread messages to be visible from any page,
+          {/* The spec requires unread messages to be visible from any page,
               and the header is on every page. */}
           {to === '/chat' && unreadMessages > 0 && (
             <span className="flex min-w-5 items-center justify-center rounded-full bg-rose px-1.5 font-mono text-[11px] tabular-nums text-white">
@@ -242,7 +242,7 @@ function Footer({ links = FOOTER_LINKS, hasTabBar = true }: {
 }
 
 /**
- * The same skeleton for someone who is not signed in. The subject asks for a
+ * The same skeleton for someone who is not signed in. The spec asks for a
  * header, a main and a footer on the site, not only on the pages behind the
  * login, and a 404 reached from a stale link is exactly where that shows.
  */

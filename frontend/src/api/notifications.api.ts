@@ -19,7 +19,7 @@ export function toNotification(row: WireNotification): Notification {
 /**
  * The 50 most recent notifications, newest first.
  *
- * Covers all five events the subject requires: like, match, unlike, view and
+ * Covers all five events the spec requires: like, match, unlike, view and
  * message. Messages also carry an unread count per conversation, so the header
  * badge can use either source.
  */
