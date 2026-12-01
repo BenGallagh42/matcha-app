@@ -401,8 +401,12 @@ describe('ChatGateway Multi-Tab Concurrency Suite', () => {
     const ws = new WebSocket(wsUrl);
     await new Promise((resolve) => ws.on('open', resolve));
 
+    // Skips the presence update sent on connect
     const messagePromise = new Promise((resolve) => {
-      ws.on('message', (data) => resolve(JSON.parse(data.toString())));
+      ws.on('message', (data) => {
+        const msg = JSON.parse(data.toString());
+        if (msg.type !== 'user_status') resolve(msg);
+      });
     });
 
     ws.send('not-valid-json');
