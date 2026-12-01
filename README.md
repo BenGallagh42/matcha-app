@@ -4,9 +4,18 @@
 
 A dating web app: users complete a profile, get suggested matches ranked on location, shared
 interests and fame rating, and can chat once they have both liked each other. Built by a team of
-two (see Contributions).
+two: frontend by [BenGallagh42](https://github.com/BenGallagh42), backend and database by
+[42Monkey](https://github.com/42Monkey).
 
 Everything is written from scratch - no ORM, no web framework beyond Express, no component library.
+
+<p align="center">
+  <img src="docs/screenshots/browse.jpg" alt="Browse page on desktop: suggested profiles with distance, fame rating and shared interests" width="600">
+  <img src="docs/screenshots/browse-mobile.jpg" alt="The same Browse page on a phone" width="173">
+</p>
+<p align="center">
+  <img src="docs/screenshots/chat.png" alt="Chat between two matched users, with online status" width="780">
+</p>
 
 ## Tech stack
 
