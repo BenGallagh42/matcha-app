@@ -1,5 +1,7 @@
 # Matcha
 
+[![CI](https://github.com/BenGallagh42/matcha-app/actions/workflows/ci.yml/badge.svg)](https://github.com/BenGallagh42/matcha-app/actions/workflows/ci.yml)
+
 A dating web app: users complete a profile, get suggested matches ranked on location, shared
 interests and fame rating, and can chat once they have both liked each other. Built by a team of
 two (see Contributions).
@@ -121,3 +123,7 @@ profiles, and the site must be usable on mobile with no console errors.
 
 Backend and database: [42Monkey](https://github.com/42Monkey).
 Frontend: [BenGallagh42](https://github.com/BenGallagh42).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
